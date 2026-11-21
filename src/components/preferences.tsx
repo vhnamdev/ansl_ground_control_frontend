@@ -1,0 +1,102 @@
+"use client";
+import { useEffect } from "react";
+import { Sun, Moon, Languages } from "lucide-react";
+import { useGcs } from "@/lib/store";
+import { useI18n } from "@/lib/i18n";
+export function AppearanceControls() {
+  const theme = useGcs((s) => s.theme);
+  const language = useGcs((s) => s.language);
+  const tr = useI18n();
+  // Until the user picks a theme, follow the OS light/dark setting.
+  useEffect(() => {
+    const os = window.matchMedia("(prefers-color-scheme: dark)");
+    const follow = () => {
+      if (!useGcs.getState().themeChosen)
+        useGcs.setState({ theme: os.matches ? "dark" : "light" });
+    };
+    follow();
+    os.addEventListener("change", follow);
+    return () => os.removeEventListener("change", follow);
+  }, []);
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.lang = language;
+  }, [theme, language]);
+  return (
+    <div className="appearance-controls">
+      <button
+        className="icon-button theme-toggle"
+        aria-label={
+          theme === "dark"
+            ? tr("Switch to light mode")
+            : tr("Switch to dark mode")
+        }
+        title={
+          theme === "dark"
+            ? tr("Switch to light mode")
+            : tr("Switch to dark mode")
+        }
+        onClick={() =>
+          useGcs.getState().setTheme(theme === "dark" ? "light" : "dark")
+        }
+      >
+        {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
+      </button>
+      <label className="language-control">
+        <Languages size={14} />
+        <select
+          value={language}
+          onChange={(e) =>
+            useGcs.getState().setLanguage(e.target.value as "en" | "ko")
+          }
+          aria-label={tr("Interface language")}
+        >
+          <option value="en">English</option>
+          <option value="ko">한국어</option>
+        </select>
+      </label>
+    </div>
+  );
+}
+
+export function PreferenceFields() {
+  const tr = useI18n();
+  const theme = useGcs((s) => s.theme);
+  const language = useGcs((s) => s.language);
+  return (
+    <div className="settings-group">
+      <h3>
+        <Languages size={17} />
+        {tr("Appearance & language")}
+      </h3>
+      <div className="preference-fields">
+        <label className="field-label">
+          {tr("Theme")}
+          <select
+            aria-label={tr("Theme")}
+            value={theme}
+            onChange={(e) =>
+              useGcs.getState().setTheme(e.target.value as "light" | "dark")
+            }
+          >
+            <option value="dark">{tr("Dark")}</option>
+            <option value="light">{tr("Light")}</option>
+          </select>
+        </label>
+        <label className="field-label">
+          {tr("Language")}
+          <select
+            aria-label={tr("Language")}
+            value={language}
+            onChange={(e) =>
+              useGcs.getState().setLanguage(e.target.value as "en" | "ko")
+            }
+          >
+            <option value="en">English</option>
+            <option value="ko">한국어</option>
+          </select>
+        </label>
+      </div>
+    </div>
+  );
+}
