@@ -1,4 +1,5 @@
-export type VehicleType = "UGV" | "USV" | "UAV";
+// Robot types and the data of the offline demo fleet.
+export type VehicleType = "UGV" | "USV" | "UAV" | "QUADRUPED";
 export type Status = "online" | "stale" | "offline";
 export type Robot = {
   /** Backend only: false = quarantined (lease, commands except STOP and uploads refused). */
@@ -9,7 +10,7 @@ export type Robot = {
   canDrive?: boolean;
   /** Backend only: the signed-in user owns it. */
   owned?: boolean;
-  /** Backend only: who drives, as the edge reports it (spec §8). */
+  /** Backend only: who drives, as the edge reports it. */
   operatingMode?: "IDLE" | "MANUAL" | "MISSION" | "AI" | "UNKNOWN";
   /** Backend only: RC_CHANNELS older than 1 s. */
   rcStale?: boolean;
@@ -29,7 +30,7 @@ export type Robot = {
   adapter: string;
   color: string;
   position: [number, number];
-  speed: number;
+  speed?: number;
   heading: number;
   camera: boolean;
   mission: boolean;
@@ -123,7 +124,13 @@ export const robots: Robot[] = [
     lastSeen: "24m ago",
   },
 ];
-export type Waypoint = { id: string; lng: number; lat: number; speed: number };
+export type Waypoint = {
+  id: string;
+  lng: number;
+  lat: number;
+  speed: number;
+  acceptanceRadiusM?: number;
+};
 export const initialWaypoints: Waypoint[] = [
   { id: "wp-1", lng: 127.362, lat: 36.3688, speed: 1.2 },
   { id: "wp-2", lng: 127.3633, lat: 36.3699, speed: 1.2 },

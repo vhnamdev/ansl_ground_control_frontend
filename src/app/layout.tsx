@@ -1,3 +1,4 @@
+// Root layout: fonts, global styles and page metadata.
 import type { Metadata } from "next";
 import "@fontsource-variable/inter";
 import "@fontsource/jetbrains-mono/400.css";

@@ -1,4 +1,5 @@
 "use client";
+// Robot cards shown on top of the full-screen map.
 import { useState } from "react";
 import {
   ChevronDown,
@@ -133,14 +134,14 @@ function RobotCard({
         {st?.mode?.armed && <span className="card-armed">{tr("ARMED")}</span>}
       </div>
       <div className="card-row stats">
-        {st?.positionValid ? (
+        {robot.positionValid !== false && st?.positionValid ? (
           <span title={tr("GNSS satellites")}>
             <Satellite size={11} /> {sats > 0 ? `${sats} sats` : tr("fix")}
           </span>
         ) : (
           <span className="card-nogps">{tr("No GPS")}</span>
         )}
-        {battery?.availability === 1 && (
+        {robot.batteryAvailable !== false && battery?.availability === 1 && (
           <span>
             <BatteryMedium size={11} /> {battery.percent.toFixed(0)}%
             {battery.voltageV > 0 && ` · ${battery.voltageV.toFixed(1)} V`}

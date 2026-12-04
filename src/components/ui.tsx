@@ -1,10 +1,19 @@
 "use client";
+// Small shared UI pieces: icons, badges, battery, status, sparkline, modal.
 import { useI18n } from "@/lib/i18n";
-import { useEffect, useEffectEvent, useRef } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useRef,
+} from "react";
+import { createPortal } from "react-dom";
 import {
   CarFront,
   Ship,
   Plane,
+  Bot,
   Battery,
   Signal,
   Check,
@@ -13,6 +22,10 @@ import {
   X,
 } from "lucide-react";
 import type { Robot, VehicleType, EventEntry } from "@/lib/fleet";
+
+/** Floating map panels must not clip command confirmations or fleet dialogs. */
+export const OverlayModalContext = createContext(false);
+
 export function VehicleIcon({
   type,
   size = 19,
@@ -20,7 +33,14 @@ export function VehicleIcon({
   type: VehicleType;
   size?: number;
 }) {
-  const Icon = type === "UGV" ? CarFront : type === "USV" ? Ship : Plane;
+  const Icon =
+    type === "UGV"
+      ? CarFront
+      : type === "USV"
+        ? Ship
+        : type === "UAV"
+          ? Plane
+          : Bot;
   return <Icon size={size} />;
 }
 export function Badge({
@@ -135,6 +155,7 @@ export function Modal({
   onClose: () => void;
 }) {
   const tr = useI18n();
+  const portal = useContext(OverlayModalContext);
   const dialog = useRef<HTMLElement>(null);
   const close = useEffectEvent(onClose);
   useEffect(() => {
@@ -171,7 +192,7 @@ export function Modal({
       if (previous?.isConnected) previous.focus();
     };
   }, []);
-  return (
+  const content = (
     <div className="modal-backdrop" onClick={onClose}>
       <section
         ref={dialog}
@@ -195,6 +216,9 @@ export function Modal({
       </section>
     </div>
   );
+  return portal && typeof document !== "undefined"
+    ? createPortal(content, document.body)
+    : content;
 }
 export function downloadJson(filename: string, data: unknown) {
   const blob = new Blob([JSON.stringify(data, null, 2)], {

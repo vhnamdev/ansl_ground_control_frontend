@@ -1,8 +1,13 @@
 "use client";
+// Theme and language controls.
 import { useEffect } from "react";
 import { Sun, Moon, Languages } from "lucide-react";
 import { useGcs } from "@/lib/store";
 import { useI18n } from "@/lib/i18n";
+import {
+  setPreferredLanguage,
+  type SupportedLanguage,
+} from "@/lib/user-preferences";
 export function AppearanceControls() {
   const theme = useGcs((s) => s.theme);
   const language = useGcs((s) => s.language);
@@ -20,7 +25,7 @@ export function AppearanceControls() {
   }, []);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    document.documentElement.lang = language;
+    document.documentElement.lang = language === "vi" ? "vi-VN" : language;
   }, [theme, language]);
   return (
     <div className="appearance-controls">
@@ -44,15 +49,19 @@ export function AppearanceControls() {
       </button>
       <label className="language-control">
         <Languages size={14} />
+        <span className="language-code" aria-hidden="true">
+          {language.toUpperCase()}
+        </span>
         <select
           value={language}
           onChange={(e) =>
-            useGcs.getState().setLanguage(e.target.value as "en" | "ko")
+            void setPreferredLanguage(e.target.value as SupportedLanguage)
           }
           aria-label={tr("Interface language")}
         >
           <option value="en">English</option>
           <option value="ko">한국어</option>
+          <option value="vi">Tiếng Việt</option>
         </select>
       </label>
     </div>
@@ -89,11 +98,12 @@ export function PreferenceFields() {
             aria-label={tr("Language")}
             value={language}
             onChange={(e) =>
-              useGcs.getState().setLanguage(e.target.value as "en" | "ko")
+              void setPreferredLanguage(e.target.value as SupportedLanguage)
             }
           >
             <option value="en">English</option>
             <option value="ko">한국어</option>
+            <option value="vi">Tiếng Việt</option>
           </select>
         </label>
       </div>

@@ -1,7 +1,10 @@
 "use client";
-import { useBackend } from "@/lib/backend/store";
+// Explains how a robot's edge agent connects; mock connect/disconnect in demo mode.
+import { useBackend, useBackendFleet } from "@/lib/backend/store";
 import { BackendRobotForm } from "./backend/robot-form";
+import { RobotSetupWizard } from "./backend/robot-setup";
 import { useI18n } from "@/lib/i18n";
+import { toast } from "@/lib/toast";
 import { useState } from "react";
 import {
   Plus,
@@ -23,7 +26,10 @@ export function RobotConnectionDialog({
   const dialog = useGcs((s) => s.robotDialog);
   const close = useGcs((s) => s.closeRobotDialog);
   const mode = useBackend((s) => s.mode);
-  const backendRobots = useBackend((s) => s.robots);
+  const backendRobots = useBackendFleet();
+  const session = useBackend(
+    (s) => `${s.apiUrl}:${s.principal?.subject ?? ""}`,
+  );
   const mockRobots = useGcs((s) => s.robots);
   const robots = mode === "backend" ? backendRobots : mockRobots;
   if (!dialog) return null;
@@ -33,8 +39,8 @@ export function RobotConnectionDialog({
       onClose={close}
     >
       {mode === "backend" ? (
-        <BackendRobotForm
-          key={dialog}
+        <BackendRobotConnection
+          key={`${dialog}:${session}`}
           robot={robots.find((r) => r.id === dialog)}
           notify={notify}
         />
@@ -46,6 +52,30 @@ export function RobotConnectionDialog({
         />
       )}
     </Modal>
+  );
+}
+function BackendRobotConnection({
+  robot,
+  notify,
+}: {
+  robot?: Robot;
+  notify: (message: string) => void;
+}) {
+  const tr = useI18n();
+  const [setup, setSetup] = useState(!robot);
+  return setup ? (
+    <RobotSetupWizard initialRobotId={robot?.id} notify={notify} />
+  ) : (
+    <>
+      <button
+        className="button full"
+        type="button"
+        onClick={() => setSetup(true)}
+      >
+        {tr("Open setup wizard")}
+      </button>
+      <BackendRobotForm robot={robot} notify={notify} />
+    </>
   );
 }
 function RobotForm({
@@ -138,13 +168,13 @@ function RobotForm({
       online ? "success" : "info",
     );
     store.closeRobotDialog();
-    notify(
-      online
-        ? "Simulator connected."
-        : transport === "edge"
+    if (online) notify("Simulator connected.");
+    else
+      toast.info(
+        transport === "edge"
           ? "Gateway configuration saved. Backend connection is not active."
           : "Robot saved. Open Connection to connect the simulator.",
-    );
+      );
   }
   return (
     <form
@@ -338,7 +368,7 @@ function RobotForm({
               });
               store.addEvent("Simulator disconnected.", robot.name);
               store.closeRobotDialog();
-              notify("Simulator disconnected.");
+              toast.info("Simulator disconnected.");
             }}
           >
             <Unplug size={13} />

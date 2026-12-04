@@ -1,39 +1,98 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
-import { Camera, VideoOff } from "lucide-react";
+// Live camera player for a backend robot (LiveKit), with LIVE/FROZEN detection.
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type HTMLAttributes,
+} from "react";
+import { Camera, GripVertical, VideoOff } from "lucide-react";
 import { useBackend } from "@/lib/backend/store";
+import { gcsPreferences } from "@/lib/gcs-preferences";
 import { apiError } from "@/lib/backend/api";
 import { useI18n } from "@/lib/i18n";
 import { Badge } from "../ui";
-export function BackendCamera({ robotId }: { robotId: string }) {
+import { toast } from "@/lib/toast";
+export function BackendCamera({
+  robotId,
+  dragHandleProps,
+}: {
+  robotId: string;
+  dragHandleProps?: HTMLAttributes<HTMLDivElement>;
+}) {
   const tr = useI18n();
   const api = useBackend((s) => s.api);
   const principal = useBackend((s) => s.principal);
-  const [cameras, setCameras] = useState<{ id: string; name: string }[]>([]);
-  const [camera, setCamera] = useState("");
+  const robot = useBackend((s) => s.registry[robotId]);
+  const configuration = useBackend((s) => s.gcsConfigurations[robotId]);
+  const cameraCapabilityCount = robot?.capabilities?.cameras.length ?? 0;
+  const preferred = gcsPreferences(robot, configuration).preferredCameraId;
+  const [listing, setListing] = useState<{
+    api: typeof api;
+    robotId: string;
+    items: { id: string; name: string }[];
+  }>();
+  const cameras =
+    listing?.api === api && listing?.robotId === robotId ? listing.items : [];
+  const cameraKey = `${robotId}:${preferred}`;
+  const [choice, setChoice] = useState<{ key: string; id: string }>();
+  const camera =
+    cameras.find((c) => choice?.key === cameraKey && c.id === choice.id)?.id ??
+    cameras.find((c) => c.id === preferred)?.id ??
+    cameras[0]?.id ??
+    "";
   const [status, setStatus] = useState("Waiting for camera");
   const [error, setError] = useState("");
   const video = useRef<HTMLVideoElement>(null);
+  const lastToastError = useRef("");
+  const reportError = useCallback(
+    (error: unknown) => {
+      const message = apiError(error);
+      setError(message);
+      if (lastToastError.current !== message) {
+        lastToastError.current = message;
+        toast.error(
+          { title: "Camera stream unavailable.", detail: message },
+          `camera-${robotId}`,
+        );
+      }
+    },
+    [robotId],
+  );
   useEffect(() => {
     if (!api || !principal?.permissions.includes("media.view")) return;
     const controller = new AbortController();
-    void api.media
-      .listCameras({ robotId }, { signal: controller.signal })
-      .then((result) => {
-        const list = result.cameras
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    async function loadCameras() {
+      try {
+        const result = await api!.media.listCameras(
+          { robotId },
+          { signal: controller.signal },
+        );
+        const items = result.cameras
           .filter((c) => c.descriptor)
           .map((c) => ({
             id: c.descriptor!.cameraId,
             name: c.descriptor!.name || c.descriptor!.cameraId,
           }));
-        setCameras(list);
-        setCamera(list[0]?.id ?? "");
-      })
-      .catch((e) => {
-        if (!controller.signal.aborted) setError(apiError(e));
-      });
-    return () => controller.abort();
-  }, [api, robotId, principal]);
+        if (controller.signal.aborted) return;
+        setError("");
+        lastToastError.current = "";
+        setListing({ api, robotId, items });
+        if (!items.length) timer = setTimeout(loadCameras, 3000);
+      } catch (e) {
+        if (controller.signal.aborted) return;
+        reportError(e);
+        timer = setTimeout(loadCameras, 3000);
+      }
+    }
+    void loadCameras();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [api, robotId, principal, cameraCapabilityCount, reportError]);
   useEffect(() => {
     if (!api || !camera || !video.current) return;
     let cancelled = false;
@@ -92,6 +151,7 @@ export function BackendCamera({ robotId }: { robotId: string }) {
           return;
         }
         setStatus("Waiting for camera");
+        lastToastError.current = "";
         const expires = Number(session.expiresAt?.seconds ?? 0n) * 1000;
         timer = setTimeout(
           () => void connect(),
@@ -99,7 +159,7 @@ export function BackendCamera({ robotId }: { robotId: string }) {
         );
       } catch (e) {
         if (!cancelled) {
-          setError(apiError(e));
+          reportError(e);
           setStatus("Disconnected");
           timer = setTimeout(() => void connect(), 5000);
         }
@@ -127,20 +187,30 @@ export function BackendCamera({ robotId }: { robotId: string }) {
       void room?.disconnect();
       element.srcObject = null;
     };
-  }, [api, robotId, camera]);
+  }, [api, robotId, camera, reportError]);
   return (
     <section className="camera-panel backend-camera">
-      <div className="panel-title">
+      <div
+        {...dragHandleProps}
+        className={`panel-title ${dragHandleProps?.className ?? ""}`}
+      >
         <h3>
           <Camera size={14} />
           {tr("Camera feed")}
         </h3>
-        <Badge tone={status === "LIVE" ? "green" : "muted"}>{tr(status)}</Badge>
+        <span className="overlay-title-actions">
+          {dragHandleProps && (
+            <GripVertical className="overlay-grip" size={14} />
+          )}
+          <Badge tone={status === "LIVE" ? "green" : "muted"}>
+            {tr(status)}
+          </Badge>
+        </span>
       </div>
       <select
         aria-label={tr("Select camera")}
         value={camera}
-        onChange={(e) => setCamera(e.target.value)}
+        onChange={(e) => setChoice({ key: cameraKey, id: e.target.value })}
       >
         {cameras.map((c) => (
           <option key={c.id} value={c.id}>
@@ -158,7 +228,7 @@ export function BackendCamera({ robotId }: { robotId: string }) {
       {!cameras.length && (
         <div className="inline-notice">
           <VideoOff size={15} />
-          {tr("No available cameras")}
+          {tr("No available camera")}
         </div>
       )}
       {error && <p className="form-error">{error}</p>}

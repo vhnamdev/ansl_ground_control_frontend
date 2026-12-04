@@ -72,9 +72,11 @@ test("mission import accepts a valid export and rejects an invalid route without
       }),
     ),
   });
-  await expect(page.getByRole("status")).toContainText(
-    "outside the simulator geofence",
-  );
+  await expect(
+    page.locator('.toast[data-toast-kind="error"]').filter({
+      hasText: "outside the simulator geofence",
+    }),
+  ).toContainText("outside the simulator geofence");
   await expect(page.getByRole("textbox", { name: "Mission name" })).toHaveValue(
     "Imported survey",
   );

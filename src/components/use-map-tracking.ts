@@ -1,9 +1,11 @@
 "use client";
+// Map follow/recenter behavior for the selected robot.
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { Map as LibreMap, MapEventType } from "maplibre-gl";
 import { useGcs } from "@/lib/store";
 import type { Robot } from "@/lib/fleet";
 import { hasMapPosition, showBasemap, basemapOf } from "@/lib/geographic-map";
+const ROBOT_FOCUS_ZOOM = 19;
 export function useMapTracking({
   map,
   ready,
@@ -65,7 +67,8 @@ export function useMapTracking({
     const instance = map.current;
     const changed = focused.current !== target.id;
     if ((backend && changed) || following) {
-      if (changed) instance.jumpTo({ center: target.position, zoom: 16 });
+      if (changed)
+        instance.jumpTo({ center: target.position, zoom: ROBOT_FOCUS_ZOOM });
       else {
         const current = instance.getCenter().wrap();
         if (
@@ -81,7 +84,7 @@ export function useMapTracking({
   }, [map, ready, target, valid, following, backend]);
   const recenter = () => {
     if (!map.current || !hasMapPosition(target, backend)) return;
-    map.current.jumpTo({ center: target.position, zoom: 16 });
+    map.current.jumpTo({ center: target.position, zoom: ROBOT_FOCUS_ZOOM });
     focused.current = target.id;
     setChoice({ id: selectedId, enabled: true });
   };

@@ -85,6 +85,10 @@ test("the owner shares: grants are listed, drive to a non-member is refused with
     },
   });
   await login(page, "member1");
+  await page
+    .getByRole("toolbar", { name: "Map overlays" })
+    .getByRole("button", { name: "Health", exact: true })
+    .click();
   const own = page.locator(".robot-ownership");
   await expect(own).toContainText("You own this robot");
   await expect(own).toContainText("viewer1");

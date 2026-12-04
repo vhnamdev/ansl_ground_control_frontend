@@ -1,3 +1,4 @@
+// Basemap styles and sources (vector, OSM raster, satellite).
 import type { StyleSpecification, Map as LibreMap } from "maplibre-gl";
 import type { Robot } from "./fleet";
 export const GEOGRAPHIC_SOURCE = "gcs-geographic";

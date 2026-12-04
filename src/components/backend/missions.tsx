@@ -1,4 +1,6 @@
 "use client";
+// Missions page: place waypoints, Upload (save, validate, publish, upload)
+// and Start, plus saved missions and upload history.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
@@ -13,15 +15,24 @@ import {
   Play,
   RefreshCw,
 } from "lucide-react";
+import { useBackend, usePermission, newRequestId } from "@/lib/backend/store";
 import {
-  useBackend,
-  usePermission,
-  newRequestId,
-  canDriveRobot,
-} from "@/lib/backend/store";
+  missionPreferences,
+  configuredWaypoint,
+  appendConfiguredWaypoint,
+} from "@/lib/backend/planning-preferences";
 import { currentTeleop } from "@/lib/backend/teleop";
+import { missionStartBlock } from "@/lib/backend/mission-readiness";
+import {
+  supportsCommand,
+  supportsMissions,
+  missionItemKinds,
+  commandAllowedInMode,
+  commandKinds,
+} from "@/lib/robot-contract";
 import { CommandKind } from "@/gen/orgcs/urp/v1/identity_pb";
 import { apiError } from "@/lib/backend/api";
+import { toast, type ToastMessage } from "@/lib/toast";
 import { useGcs } from "@/lib/store";
 import { OperatingMode } from "@/gen/orgcs/urp/v1/state_pb";
 import { useI18n } from "@/lib/i18n";
@@ -34,12 +45,29 @@ import {
   type MissionRecord,
   type MissionVersion,
   type MissionUpload,
+  type ValidationResult,
 } from "@/gen/orgcs/api/v1/mission_service_pb";
 import { CommandStatus } from "@/gen/orgcs/api/v1/control_service_pb";
 import { MissionItemKind } from "@/gen/orgcs/urp/v1/identity_pb";
 import { AltitudeReference } from "@/gen/orgcs/urp/v1/common_pb";
 import { Badge, Modal, downloadJson } from "../ui";
 import { VehicleParameters } from "./parameters";
+import { MissionProgress } from "../mission-progress";
+import { MissionRunControls } from "./mission-run-controls";
+// Readable text for known server issue codes; others show the server message.
+const issueText: Record<string, string> = {
+  "item.outside_geofence": "Waypoint is outside the geofence.",
+  "item.inside_exclusion": "Waypoint is inside an exclusion zone.",
+  "item.speed_out_of_range": "Waypoint speed is out of range.",
+  "item.position_invalid": "Waypoint position is invalid.",
+  "mission.name_required": "The mission needs a name.",
+  "mission.name_too_long": "The mission name is too long.",
+  "mission.empty": "The mission has no waypoints.",
+  "mission.too_many_items": "The mission has too many items.",
+};
+const hasError = (r?: ValidationResult) =>
+  !!r?.issues.some((i) => i.severity === IssueSeverity.ERROR);
+
 export function BackendMissionPlanner({
   robot,
   notify,
@@ -47,36 +75,67 @@ export function BackendMissionPlanner({
   robot: Robot;
   notify: (message: string) => void;
 }) {
+  const cached = useBackend.getState().missionEditors[robot.id];
   const tr = useI18n();
   const api = useBackend((s) => s.api);
   const raw = useBackend((s) => s.registry[robot.id]);
   const issues = useBackend((s) => s.validationIssues);
   const points = useGcs((s) => s.waypoints);
+  const draftDefaults = useGcs((s) => s.missionDefaults);
   const name = useGcs((s) => s.missionName);
   const history = useGcs((s) => s.waypointHistory);
   const edit = usePermission("mission.edit");
   const publish = usePermission("mission.publish");
   const uploadPermission = usePermission("mission.upload");
-  const [mission, setMission] = useState<MissionRecord>();
-  const [version, setVersion] = useState<MissionVersion>();
-  const [upload, setUpload] = useState<MissionUpload>();
+  const [mission, setMission] = useState<MissionRecord | undefined>(
+    cached?.mission,
+  );
+  const [version, setVersion] = useState<MissionVersion | undefined>(
+    cached?.version,
+  );
+  const [upload, setUpload] = useState<MissionUpload | undefined>(
+    cached?.upload,
+  );
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [saved, setSaved] = useState("");
-  const [altitude, setAltitude] = useState(20);
-  const [kinds, setKinds] = useState<Record<string, MissionItemKind>>({});
-  const [returnHome, setReturnHome] = useState(false);
+  const [saved, setSaved] = useState(cached?.saved ?? "");
+  const [altitude, setAltitude] = useState(cached?.altitude ?? 20);
+  const [kinds, setKinds] = useState<Record<string, MissionItemKind>>(
+    cached?.kinds ?? {},
+  );
+  const [returnHome, setReturnHome] = useState(cached?.returnHome ?? false);
   const [library, setLibrary] = useState<MissionRecord[]>([]);
   const [versions, setVersions] = useState<MissionVersion[]>([]);
   const [uploads, setUploads] = useState<MissionUpload[]>([]);
   const lease = useBackend((s) => s.lease);
   const principal = useBackend((s) => s.principal);
-  const canCommand = usePermission("control.command");
   const importInput = useRef<HTMLInputElement>(null);
 
-  const rthSupported = !!raw?.capabilities?.missions?.itemKinds.includes(
-    MissionItemKind.RETURN_HOME,
-  );
+  useEffect(() => {
+    useBackend.setState((state) => ({
+      missionEditors: {
+        ...state.missionEditors,
+        [robot.id]: {
+          mission,
+          version,
+          upload,
+          saved,
+          altitude,
+          kinds,
+          returnHome,
+        },
+      },
+    }));
+  }, [robot.id, mission, version, upload, saved, altitude, kinds, returnHome]);
+  useEffect(() => {
+    useBackend.setState({ validationIssues: [] });
+  }, [robot.id]);
+
+  const rthSupported =
+    supportsMissions(raw) &&
+    !!raw?.capabilities?.missions?.itemKinds.includes(
+      MissionItemKind.RETURN_HOME,
+    );
   const buildPlan = (
     planName: string,
     pts: typeof points,
@@ -88,14 +147,22 @@ export function BackendMissionPlanner({
       name: planName,
       robotId: robot.id,
       vehicleType: raw?.vehicleType,
-      defaults: { speedMps: 1.2, acceptanceRadiusM: 2 },
+      defaults: draftDefaults ?? { speedMps: 1.2, acceptanceRadiusM: 2 },
       items: [
         ...pts.map((p, index) => ({
           kind:
             itemKinds[p.id] ??
-            (robot.type === "UAV" && index === 0
+            (robot.type === "UAV" &&
+            index === 0 &&
+            raw?.capabilities?.missions?.itemKinds.includes(
+              MissionItemKind.TAKEOFF,
+            )
               ? MissionItemKind.TAKEOFF
-              : robot.type === "UAV" && index === pts.length - 1
+              : robot.type === "UAV" &&
+                  index === pts.length - 1 &&
+                  raw?.capabilities?.missions?.itemKinds.includes(
+                    MissionItemKind.LAND,
+                  )
                 ? MissionItemKind.LAND
                 : MissionItemKind.WAYPOINT),
           position: {
@@ -108,7 +175,7 @@ export function BackendMissionPlanner({
                 : AltitudeReference.UNSPECIFIED,
           },
           speedMps: p.speed,
-          acceptanceRadiusM: 2,
+          acceptanceRadiusM: p.acceptanceRadiusM ?? 2,
         })),
         ...(rth && rthSupported ? [{ kind: MissionItemKind.RETURN_HOME }] : []),
       ],
@@ -118,6 +185,32 @@ export function BackendMissionPlanner({
   const plan = buildPlan(name, points, kinds, returnHome, altitude);
   const fingerprint = stamp(plan);
   const dirty = fingerprint !== saved;
+  // Live check of the plan being edited (debounced); a failed call never blocks.
+  const [check, setCheck] = useState<ValidationResult>();
+  const [checkDown, setCheckDown] = useState(false);
+  useEffect(() => {
+    if (!api || points.length === 0) return;
+    const c = new AbortController();
+    const t = setTimeout(() => {
+      void api.mission
+        .validateMission({ plan }, { signal: c.signal })
+        .then((r) => {
+          setCheck(r.result);
+          setCheckDown(false);
+          useBackend.setState({ validationIssues: r.result?.issues ?? [] });
+        })
+        .catch(() => {
+          if (!c.signal.aborted) setCheckDown(true);
+        });
+    }, 500);
+    return () => {
+      clearTimeout(t);
+      c.abort();
+    };
+    // plan is derived from fingerprint
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api, fingerprint, points.length]);
+  const blocked = points.length > 0 && hasError(check) && !checkDown;
   const refreshLibrary = useCallback(
     async (signal?: AbortSignal) => {
       if (!api) return;
@@ -185,6 +278,7 @@ export function BackendMissionPlanner({
       lng: i.position!.longitudeDeg,
       lat: i.position!.latitudeDeg,
       speed: i.speedMps || p.defaults?.speedMps || 1.2,
+      acceptanceRadiusM: i.acceptanceRadiusM,
     }));
     const alt =
       robot.type === "UAV"
@@ -195,48 +289,42 @@ export function BackendMissionPlanner({
     setReturnHome(rth);
     setAltitude(alt);
     useGcs.getState().setMissionName(p.name);
-    useGcs.getState().setWaypoints(loadedPoints);
+    useGcs.getState().setWaypoints(loadedPoints, {
+      speedMps: p.defaults?.speedMps ?? 1.2,
+      acceptanceRadiusM: p.defaults?.acceptanceRadiusM ?? 2,
+    });
     // The editor now equals the server copy.
     setSaved(stamp(buildPlan(p.name, loadedPoints, loadedKinds, rth, alt)));
   }
   // The mission start command needs the exact uploaded version + checksum.
-  const acknowledged = uploads.find(
-    (u) =>
-      u.status === UploadStatus.ACKNOWLEDGED &&
-      (!missionId || u.missionId === missionId),
-  );
-  const ownsLease = !!lease && lease.operatorId === principal?.subject;
+  const latestUpload = uploads[0];
+  const acknowledged =
+    latestUpload?.status === UploadStatus.ACKNOWLEDGED &&
+    (!missionId || latestUpload.missionId === missionId)
+      ? latestUpload
+      : undefined;
+  const ownsLease =
+    !!lease &&
+    lease.robotId === robot.id &&
+    lease.operatorId === principal?.subject;
   const armed = useBackend((s) => !!s.snapshots[robot.id]?.state?.mode?.armed);
-  // A mission starts only in Mission mode (spec §8.2; the edge refuses otherwise).
+  // A mission starts only in Mission mode.
   const operating = useBackend(
     (s) => s.snapshots[robot.id]?.state?.mode?.operatingMode,
   );
   const missionMode = operating === OperatingMode.MISSION;
-  const manual = operating === OperatingMode.MANUAL;
   const px4Mode = useBackend(
     (s) => s.snapshots[robot.id]?.state?.mode?.mode ?? "",
   );
   // PX4 is driving itself: a new upload could start or redirect it at once.
   const drivingItself = armed && px4Mode === "AUTO";
-  const has = (k: CommandKind) =>
-    !!raw?.capabilities?.controls.some((c) => c.kind === k);
-  const canDrive = !!raw && canDriveRobot(raw, principal);
+  const has = (k: CommandKind) => supportsCommand(raw, k);
   // Why "Start mission" cannot run now ("" = it can).
-  const startBlocked = !acknowledged
-    ? "Upload the route first."
-    : !canCommand || !canDrive
-      ? "View only: you cannot drive this robot."
-      : !has(CommandKind.MISSION_START)
-        ? "This robot cannot run missions."
-        : raw?.connectivity !== 2 || !raw?.enabled
-          ? "The robot is offline or quarantined."
-          : manual
-            ? "RC manual mode is active: switch the RC back to auto first."
-            : !missionMode && !has(CommandKind.SET_OPERATING_MODE)
-              ? "Switch the RC to Mission first (the mode is selected with the RC switch)."
-              : !armed && !has(CommandKind.ARM)
-                ? "Arm the robot with the RC transmitter first."
-                : "";
+  const startBlocked = missionStartBlock(
+    useBackend.getState(),
+    robot.id,
+    acknowledged,
+  );
   const [confirmStart, setConfirmStart] = useState(false);
   const [step, setStep] = useState("");
   /** Sends one command with a fresh request id; throws unless it took effect. */
@@ -246,6 +334,16 @@ export function BackendMissionPlanner({
       NonNullable<typeof api>["control"]["issueCommand"]
     >[0]["command"],
   ) {
+    const current = useBackend.getState();
+    if (
+      !c?.case ||
+      !commandAllowedInMode(
+        current.registry[robot.id],
+        commandKinds[c.case] ?? CommandKind.UNSPECIFIED,
+        current.snapshots[robot.id]?.state?.mode?.mode ?? "",
+      )
+    )
+      throw new Error("Robot capabilities or control authority changed.");
     const r = await api!.control.issueCommand({
       robotId: robot.id,
       leaseId,
@@ -262,104 +360,157 @@ export function BackendMissionPlanner({
   /** Start mission = take control, Mission mode, arm (if allowed remotely), start. */
   function startMission() {
     setConfirmStart(false);
-    void action(async () => {
-      let l = ownsLease ? lease : undefined;
-      if (!l) {
-        setStep("Taking control…");
-        l = await currentTeleop()?.acquire();
-        if (!l) throw new Error("Could not take control of the robot.");
-        useBackend.setState({ lease: l });
-      }
-      if (!missionMode && has(CommandKind.SET_OPERATING_MODE)) {
-        setStep("Switching to Mission mode…");
+    void action(
+      async () => {
+        const changed = missionStartBlock(
+          useBackend.getState(),
+          robot.id,
+          acknowledged,
+        );
+        if (changed) throw new Error(changed);
+        let l = ownsLease ? lease : undefined;
+        if (!l) {
+          setStep("Taking control…");
+          l = await currentTeleop(robot.id)?.acquire();
+          if (!l) throw new Error("Could not take control of the robot.");
+          useBackend.setState({ lease: l });
+        }
+        if (!missionMode && has(CommandKind.SET_OPERATING_MODE)) {
+          setStep("Switching to Mission mode…");
+          await command(l.leaseId, {
+            case: "setOperatingMode",
+            value: { mode: OperatingMode.MISSION },
+          });
+        }
+        if (!armed && has(CommandKind.ARM)) {
+          setStep("Arming…");
+          await command(l.leaseId, { case: "arm", value: {} });
+        }
+        setStep("Starting…");
         await command(l.leaseId, {
-          case: "setOperatingMode",
-          value: { mode: OperatingMode.MISSION },
+          case: "missionStart",
+          value: {
+            missionId: acknowledged!.missionId,
+            version: acknowledged!.version,
+            checksum: acknowledged!.checksum,
+          },
         });
-      }
-      if (!armed && has(CommandKind.ARM)) {
-        setStep("Arming…");
-        await command(l.leaseId, { case: "arm", value: {} });
-      }
-      setStep("Starting…");
-      await command(l.leaseId, {
-        case: "missionStart",
-        value: {
-          missionId: acknowledged!.missionId,
-          version: acknowledged!.version,
-          checksum: acknowledged!.checksum,
-        },
-      });
-      setStep("Mission started.");
-      notify("Mission started.");
-      await refreshUploads();
-    });
+        setStep("Mission started.");
+        await refreshUploads();
+      },
+      {
+        loading: { title: `${robot.name} · ${tr("Starting mission…")}` },
+        success: { title: `${robot.name} · ${tr("Mission started.")}` },
+      },
+    );
   }
   /** Upload = save the route, let the server check it, publish, send to the robot. */
   function uploadToRobot() {
-    void action(async () => {
-      const planName =
-        name.trim() ||
-        `Route ${new Date().toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" })}`;
-      if (!name.trim()) useGcs.getState().setMissionName(planName);
-      const p = buildPlan(planName, points, kinds, returnHome, altitude);
-      const unchanged = !!mission && stamp(p) === saved;
-      setStep("Checking the route…");
-      let m = mission;
-      if (!unchanged) {
-        const r = m
-          ? await api!.mission.updateMission({
-              missionId: m.missionId,
-              expectedRevision: m.revision,
-              plan: p,
-            })
-          : await api!.mission.createMission({ plan: p });
-        m = r.mission;
-        setMission(m);
-        setSaved(stamp(p));
-        void refreshLibrary();
-      }
-      if (!m) throw new Error("The server did not save the route.");
-      const check = m.lastValidation;
-      useBackend.setState({ validationIssues: check?.issues ?? [] });
-      if (check && !check.valid)
-        throw new Error("The route has problems: see the list below.");
-      let v = unchanged && version ? version : undefined;
-      if (!v) {
-        const pub = await api!.mission.publishMission({
-          missionId: m.missionId,
-          expectedRevision: m.revision,
+    void action(
+      async () => {
+        if (!supportsMissions(useBackend.getState().registry[robot.id]))
+          throw new Error("This robot cannot run missions.");
+        const planName =
+          name.trim() ||
+          `Route ${new Date().toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" })}`;
+        if (!name.trim()) useGcs.getState().setMissionName(planName);
+        const p = buildPlan(planName, points, kinds, returnHome, altitude);
+        const unchanged = !!mission && stamp(p) === saved;
+        setStep("Checking the route…");
+        try {
+          const pre = await api!.mission.validateMission({ plan: p });
+          setCheck(pre.result);
+          setCheckDown(false);
+          useBackend.setState({ validationIssues: pre.result?.issues ?? [] });
+          if (hasError(pre.result))
+            throw new Error("The route has problems: see the list below.");
+        } catch (e) {
+          // Network failure: the server validates again on publish.
+          if (e instanceof ConnectError) setCheckDown(true);
+          else throw e;
+        }
+        let m = mission;
+        if (!unchanged) {
+          const r = m
+            ? await api!.mission.updateMission({
+                missionId: m.missionId,
+                expectedRevision: m.revision,
+                plan: p,
+              })
+            : await api!.mission.createMission({ plan: p });
+          m = r.mission;
+          setMission(m);
+          setSaved(stamp(p));
+          void refreshLibrary();
+        }
+        if (!m) throw new Error("The server did not save the route.");
+        const check = m.lastValidation;
+        useBackend.setState({ validationIssues: check?.issues ?? [] });
+        if (check && !check.valid)
+          throw new Error("The route has problems: see the list below.");
+        let v = unchanged && version ? version : undefined;
+        if (!v) {
+          const pub = await api!.mission.publishMission({
+            missionId: m.missionId,
+            expectedRevision: m.revision,
+          });
+          v = pub.version;
+          setVersion(v);
+          const latest = await api!.mission.getMission({
+            missionId: m.missionId,
+          });
+          if (latest.mission) setMission(latest.mission);
+        }
+        if (!v) throw new Error("The server did not publish the route.");
+        setStep("Sending to the robot…");
+        if (!supportsMissions(useBackend.getState().registry[robot.id]))
+          throw new Error("This robot cannot run missions.");
+        const result = await api!.mission.uploadMission({
+          missionId: v.missionId,
+          version: v.version,
+          robotId: robot.id,
+          requestId: newRequestId(),
         });
-        v = pub.version;
-        setVersion(v);
-        const latest = await api!.mission.getMission({
-          missionId: m.missionId,
-        });
-        if (latest.mission) setMission(latest.mission);
-      }
-      if (!v) throw new Error("The server did not publish the route.");
-      setStep("Sending to the robot…");
-      const result = await api!.mission.uploadMission({
-        missionId: v.missionId,
-        version: v.version,
-        robotId: robot.id,
-        requestId: newRequestId(),
-      });
-      setUpload(result.upload);
-      await refreshUploads();
-      if (result.upload?.status !== UploadStatus.ACKNOWLEDGED)
-        throw new Error(
-          `The robot did not accept the route${result.upload?.reason ? `: ${result.upload.reason}` : "."}`,
-        );
-      setStep("Uploaded to the robot. Press Start mission when ready.");
-      notify("Route uploaded to the robot.");
-    });
+        setUpload(result.upload);
+        await refreshUploads();
+        if (result.upload?.status !== UploadStatus.ACKNOWLEDGED)
+          throw new Error(
+            `The robot did not accept the route${result.upload?.reason ? `: ${result.upload.reason}` : "."}`,
+          );
+        setStep("Uploaded to the robot. Press Start mission when ready.");
+      },
+      {
+        loading: { title: `${robot.name} · ${tr("Uploading mission…")}` },
+        success: {
+          title: `${robot.name} · ${tr("Route uploaded to the robot.")}`,
+        },
+      },
+    );
   }
-  async function action(fn: () => Promise<void>) {
+  async function action(
+    fn: () => Promise<void>,
+    messages?: { loading: ToastMessage; success: ToastMessage },
+  ) {
     setBusy(true);
     setError("");
     try {
-      await fn();
+      const operation = fn();
+      await (messages
+        ? toast.promise(operation, {
+            ...messages,
+            error: (e) => ({
+              title: `${robot.name} · ${tr("Mission action failed")}`,
+              detail:
+                ConnectError.from(e).code === Code.Aborted
+                  ? tr(
+                      "Someone else changed this mission. Open it again from Saved missions.",
+                    )
+                  : e instanceof ConnectError
+                    ? apiError(e)
+                    : (e as Error).message,
+            }),
+          })
+        : operation);
     } catch (e) {
       setStep("");
       setError(
@@ -402,20 +553,19 @@ export function BackendMissionPlanner({
   }, [api, robot.id, uploadId, uploadMissionId, refreshUploads]);
   const replacePoints = () => {
     if (!robot.positionValid) return;
-    useGcs.getState().setWaypoints([
-      {
-        id: crypto.randomUUID(),
-        lng: robot.position[0],
-        lat: robot.position[1],
-        speed: 1.2,
-      },
-      {
-        id: crypto.randomUUID(),
-        lng: robot.position[0] + 0.0005,
-        lat: robot.position[1] + 0.0005,
-        speed: 1.2,
-      },
-    ]);
+    useGcs
+      .getState()
+      .setWaypoints(
+        [
+          configuredWaypoint(robot.id, robot.position[0], robot.position[1]),
+          configuredWaypoint(
+            robot.id,
+            robot.position[0] + 0.0005,
+            robot.position[1] + 0.0005,
+          ),
+        ],
+        missionPreferences(robot.id),
+      );
   };
   return (
     <aside className="mission-planner backend-missions">
@@ -426,6 +576,7 @@ export function BackendMissionPlanner({
         </h3>
         <Badge>{mission ? MissionStatus[mission.status] : tr("Unsaved")}</Badge>
       </div>
+      <MissionProgress robotId={robot.id} />
       <details className="mission-more">
         <summary>{tr("Saved missions & import")}</summary>
         <div className="mission-library">
@@ -556,11 +707,11 @@ export function BackendMissionPlanner({
                         if (bound.mission) openMission(bound.mission);
                       }
                       await refreshLibrary();
-                      notify(
-                        result.warnings.length
-                          ? `Imported with warnings: ${result.warnings.join("; ")}`
-                          : "QGC plan imported.",
-                      );
+                      if (result.warnings.length)
+                        toast.warning(
+                          `Imported with warnings: ${result.warnings.join("; ")}`,
+                        );
+                      else notify("QGC plan imported.");
                     });
                   }}
                 />
@@ -632,11 +783,7 @@ export function BackendMissionPlanner({
                   setKinds((s) => ({ ...s, [p.id]: Number(e.target.value) }))
                 }
               >
-                {(
-                  raw?.capabilities?.missions?.itemKinds ?? [
-                    MissionItemKind.WAYPOINT,
-                  ]
-                )
+                {missionItemKinds(raw)
                   .filter((kind) => kind !== MissionItemKind.RETURN_HOME)
                   .map((kind) => (
                     <option key={kind} value={kind}>
@@ -702,15 +849,7 @@ export function BackendMissionPlanner({
             lng: robot.position[0],
             lat: robot.position[1],
           };
-          useGcs.getState().setWaypoints([
-            ...points,
-            {
-              id: crypto.randomUUID(),
-              lng: p.lng + 0.0003,
-              lat: p.lat + 0.0003,
-              speed: 1.2,
-            },
-          ]);
+          appendConfiguredWaypoint(robot.id, p.lng + 0.0003, p.lat + 0.0003);
         }}
       >
         <Plus size={13} />
@@ -722,10 +861,16 @@ export function BackendMissionPlanner({
           disabled={
             busy ||
             points.length === 0 ||
-            !raw?.capabilities?.missions?.supported ||
+            !supportsMissions(raw) ||
             drivingItself ||
             raw.connectivity !== 2 ||
-            !raw.enabled
+            !raw.enabled ||
+            blocked
+          }
+          title={
+            blocked
+              ? tr("Fix the errors listed below before uploading.")
+              : undefined
           }
           onClick={uploadToRobot}
         >
@@ -745,6 +890,67 @@ export function BackendMissionPlanner({
           {tr(step)}
         </p>
       )}
+      <details className="mission-more">
+        <summary>{tr("Mission control")}</summary>
+        <div className="mission-control-panel">
+          <MissionRunControls key={robot.id} robotId={robot.id} />
+          <details className="mission-details">
+            <summary>{tr("Mission details")}</summary>
+            <div className="mission-info">
+              {mission && (
+                <>
+                  <div className="detail-row">
+                    <span>{tr("Status")}</span>
+                    <Badge>{MissionStatus[mission.status]}</Badge>
+                  </div>
+                  {mission.latestVersion && (
+                    <div className="detail-row">
+                      <span>{tr("Latest version")}</span>
+                      <span className="mono">v{mission.latestVersion}</span>
+                    </div>
+                  )}
+                  <div className="detail-row">
+                    <span>{tr("Created")}</span>
+                    <time className="mono">
+                      {mission.createdAt
+                        ? new Date(
+                            Number(mission.createdAt.seconds) * 1000,
+                          ).toLocaleString("en-GB")
+                        : "—"}
+                    </time>
+                  </div>
+                </>
+              )}
+              {upload && (
+                <>
+                  <div className="detail-row">
+                    <span>{tr("Upload status")}</span>
+                    <Badge
+                      tone={
+                        upload.status === UploadStatus.ACKNOWLEDGED
+                          ? "green"
+                          : "amber"
+                      }
+                    >
+                      {UploadStatus[upload.status]}
+                    </Badge>
+                  </div>
+                  {upload.updatedAt && (
+                    <div className="detail-row">
+                      <span>{tr("Uploaded")}</span>
+                      <time className="mono">
+                        {new Date(
+                          Number(upload.updatedAt.seconds) * 1000,
+                        ).toLocaleString("en-GB")}
+                      </time>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          </details>
+        </div>
+      </details>
       <details className="mission-more">
         <summary>{tr("History")}</summary>
         <div className="server-mission-state">
@@ -928,6 +1134,25 @@ export function BackendMissionPlanner({
           </div>
         </Modal>
       )}
+      {points.length > 0 && check && check.totalDistanceM > 0 && (
+        <p className="small muted">
+          {tr("Route length")}: {Math.round(check.totalDistanceM)} m
+          {check.estimatedDurationS > 0 &&
+            ` · ${tr("Estimated time")}: ${Math.ceil(check.estimatedDurationS / 60)} min`}
+        </p>
+      )}
+      {blocked && (
+        <p className="small muted">
+          {tr("Upload is blocked while the route has errors.")}
+        </p>
+      )}
+      {points.length > 0 && checkDown && (
+        <p className="small muted" role="status">
+          {tr("Validation unavailable")}
+          {" · "}
+          {tr("the server still checks the route when you upload.")}
+        </p>
+      )}
       {issues.map((issue, index) => (
         <p
           className={
@@ -938,7 +1163,7 @@ export function BackendMissionPlanner({
           key={index}
         >
           {issue.itemIndex >= 0 ? `WP ${issue.itemIndex + 1}: ` : ""}
-          {issue.code} · {issue.message}
+          {issueText[issue.code] ? tr(issueText[issue.code]) : issue.message}
         </p>
       ))}
       {error && (

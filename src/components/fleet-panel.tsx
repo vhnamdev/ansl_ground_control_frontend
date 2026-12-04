@@ -1,5 +1,7 @@
 "use client";
-import { useFleet, usePermission } from "@/lib/backend/store";
+// Fleet column: robot list with status, battery and selection.
+import { parseNavSource, navSourceLabel } from "@/lib/nav-source";
+import { useBackend, useFleet, usePermission } from "@/lib/backend/store";
 import { useI18n } from "@/lib/i18n";
 import { useState } from "react";
 import {
@@ -11,10 +13,11 @@ import {
 } from "lucide-react";
 
 import { useGcs } from "@/lib/store";
-import { VehicleIcon, BatteryIndicator, RobotStatus } from "./ui";
+import { Badge, VehicleIcon, BatteryIndicator, RobotStatus } from "./ui";
 export function FleetPanel() {
   const tr = useI18n();
   const robots = useFleet();
+  const health = useBackend((s) => s.health);
   const canManage = usePermission("robot.create");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("All");
@@ -30,7 +33,7 @@ export function FleetPanel() {
       `${r.name} ${r.id} ${r.type}`.toLowerCase().includes(query.toLowerCase()),
   );
   return (
-    <aside className="fleet-panel">
+    <aside className="fleet-panel" data-tour="fleet">
       <div className="workspace-title">
         <div className="workspace-symbol">
           <RadioTower size={18} />
@@ -97,6 +100,11 @@ export function FleetPanel() {
                 <VehicleIcon type={r.type} />
               </span>
               <strong>{r.name}</strong>
+              {parseNavSource(health[r.id]?.health) && (
+                <Badge tone="muted">
+                  {navSourceLabel(parseNavSource(health[r.id]?.health)!)}
+                </Badge>
+              )}
               {r.simulated && <span className="sim-label">SIM</span>}
               <span className="robot-type">{r.type}</span>
             </div>

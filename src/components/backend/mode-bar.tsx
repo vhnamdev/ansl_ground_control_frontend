@@ -1,16 +1,21 @@
 "use client";
+// Operating mode bar: shows MANUAL/MISSION/AI and lets the operator pick
+// Mission or AI when the robot allows it.
 import { useState } from "react";
 import { Gamepad2, Route, Bot } from "lucide-react";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { useBackend, canDriveRobot, newRequestId } from "@/lib/backend/store";
 import { apiError } from "@/lib/backend/api";
-import { OperatingMode } from "@/gen/orgcs/urp/v1/state_pb";
+import { OperatingMode, RcLinkState } from "@/gen/orgcs/urp/v1/state_pb";
+import { supportsCommand, commandAllowedInMode } from "@/lib/robot-contract";
 import { CommandKind } from "@/gen/orgcs/urp/v1/identity_pb";
 import { CommandStatus } from "@/gen/orgcs/api/v1/control_service_pb";
+import { webSelectableModes } from "@/lib/manual-authority";
 import { useI18n } from "@/lib/i18n";
 import { Modal } from "../ui";
+import { toast } from "@/lib/toast";
 
-/** Display name of an operating mode (spec §8). */
+/** Display name of an operating mode. */
 export function operatingModeName(m?: OperatingMode) {
   switch (m) {
     case OperatingMode.IDLE:
@@ -43,19 +48,20 @@ export function ModeBar({ robotId }: { robotId: string }) {
   const mode = snapshot?.state?.mode;
   const op = mode?.operatingMode ?? OperatingMode.UNSPECIFIED;
   const rc = mode?.rc;
-  const manual = op === OperatingMode.MANUAL;
-  const supported = !!raw?.capabilities?.controls.some(
-    (c) => c.kind === CommandKind.SET_OPERATING_MODE,
-  );
+  const supported = supportsCommand(raw, CommandKind.SET_OPERATING_MODE);
   const owned =
     !!lease &&
     lease.robotId === robotId &&
     lease.operatorId === principal?.subject;
   const canDrive = !!raw && canDriveRobot(raw, principal);
-  const blocked = manual
-    ? "RC manual mode is active"
-    : !supported
-      ? "Selected with the RC switch on this robot"
+  const blocked = !supported
+    ? "Remote mode selection is not declared"
+    : !commandAllowedInMode(
+          raw,
+          CommandKind.SET_OPERATING_MODE,
+          mode?.mode ?? "",
+        )
+      ? "Command unavailable in the current mode"
       : !canDrive
         ? "View only"
         : !owned
@@ -64,6 +70,18 @@ export function ModeBar({ robotId }: { robotId: string }) {
 
   async function setMode(m: OperatingMode) {
     if (!api || !lease) return;
+    const current = useBackend.getState();
+    if (
+      !commandAllowedInMode(
+        current.registry[robotId],
+        CommandKind.SET_OPERATING_MODE,
+        current.snapshots[robotId]?.state?.mode?.mode ?? "",
+      )
+    ) {
+      setError(tr("Robot capabilities or control authority changed."));
+      setConfirm(null);
+      return;
+    }
     setBusy(true);
     setError("");
     const request = {
@@ -85,12 +103,25 @@ export function ModeBar({ robotId }: { robotId: string }) {
         c &&
         c.status !== CommandStatus.APPLIED &&
         c.status !== CommandStatus.ACCEPTED
-      )
-        setError(
-          `${CommandStatus[c.status]}${c.message ? `: ${c.message}` : ""}`,
+      ) {
+        const message = `${CommandStatus[c.status]}${c.message ? `: ${c.message}` : ""}`;
+        setError(message);
+        toast.error({
+          title: `${raw?.displayName || robotId} · ${tr("Operating mode rejected")}`,
+          detail: message,
+        });
+      } else {
+        toast.success(
+          `${raw?.displayName || robotId} · ${tr("Operating mode changed")}`,
         );
+      }
     } catch (e) {
-      setError(apiError(e));
+      const message = apiError(e);
+      setError(message);
+      toast.error({
+        title: `${raw?.displayName || robotId} · ${tr("Operating mode rejected")}`,
+        detail: message,
+      });
     } finally {
       setBusy(false);
       setConfirm(null);
@@ -115,26 +146,39 @@ export function ModeBar({ robotId }: { robotId: string }) {
     </button>
   );
   return (
-    <div className="mode-bar" aria-label={tr("Operating mode")}>
+    <div
+      className="mode-bar primary-mode-control"
+      data-tour="control-modes"
+      aria-label={tr("Operating mode")}
+    >
       <div className="mode-bar-head">
-        <span className="mini-label">{tr("OPERATING MODE")}</span>
+        <span>
+          <b>{tr("Operating mode")}</b>
+          <small>{tr("Choose who drives the robot")}</small>
+        </span>
         <b
           className={`mode-current mode-${operatingModeName(op).toLowerCase()}`}
         >
           {tr(operatingModeName(op))}
         </b>
       </div>
+      <p className="mode-purpose">
+        {tr(
+          "This is the web control mode required before arming or using keyboard/gamepad input. It is separate from the PX4 flight mode below.",
+        )}
+      </p>
       <div className="mode-segments" role="group">
-        <button
-          className={`mode-segment readonly ${manual ? "active" : ""}`}
-          aria-pressed={manual}
-          disabled
-          title={tr("Selected with the RC transmitter switches")}
-        >
-          <Gamepad2 size={13} />
-          {tr("Manual")}
-          <span className="mode-hint">RC</span>
-        </button>
+        {segment(
+          OperatingMode.MANUAL,
+          "Manual",
+          Gamepad2,
+          !webSelectableModes(raw) || !!blocked || op === OperatingMode.MANUAL,
+          tr(
+            !webSelectableModes(raw)
+              ? "Robot firmware does not declare independent Manual control."
+              : blocked,
+          ) || undefined,
+        )}
         {segment(
           OperatingMode.MISSION,
           "Mission",
@@ -160,6 +204,18 @@ export function ModeBar({ robotId }: { robotId: string }) {
             {tr("Back to Idle (stops autonomy)")}
           </button>
         )}
+      {webSelectableModes(raw) && (
+        <p className="small muted" role="status">
+          {tr("RC link")}:{" "}
+          {!rc?.linkStateFresh || rc.linkStateAgeMs >= 1000
+            ? tr("Unknown")
+            : rc.linkState === RcLinkState.ON
+              ? "ON"
+              : rc.linkState === RcLinkState.OFF
+                ? "OFF"
+                : tr("Unknown")}
+        </p>
+      )}
       <p className="small muted mode-rc">
         {rc?.present
           ? `${tr("RC")} ${rc.stale ? tr("(stale)") : ""} ${rc.channelsUs
@@ -179,21 +235,25 @@ export function ModeBar({ robotId }: { robotId: string }) {
       {confirm !== null && (
         <Modal
           title={tr(
-            confirm === OperatingMode.MISSION
-              ? "Switch to Mission mode"
-              : confirm === OperatingMode.AI
-                ? "Switch to AI mode"
-                : "Switch to Idle",
+            confirm === OperatingMode.MANUAL
+              ? "Switch to Manual mode"
+              : confirm === OperatingMode.MISSION
+                ? "Switch to Mission mode"
+                : confirm === OperatingMode.AI
+                  ? "Switch to AI mode"
+                  : "Switch to Idle",
           )}
           onClose={() => setConfirm(null)}
         >
           <p className="small">
             {tr(
-              confirm === OperatingMode.MISSION
-                ? "The robot may then run an uploaded mission when you press Start. The RC transmitter always overrides."
-                : confirm === OperatingMode.AI
-                  ? "The robot's AI stack drives. A running mission is paused first. The RC transmitter always overrides."
-                  : "A running mission is paused and the vehicle holds position.",
+              confirm === OperatingMode.MANUAL
+                ? "Manual driving: RC on uses RC; RC off allows keyboard/gamepad. Selecting a mode does not arm the vehicle."
+                : confirm === OperatingMode.MISSION
+                  ? "The robot may then run an uploaded mission when you press Start. The RC transmitter always overrides."
+                  : confirm === OperatingMode.AI
+                    ? "The robot's AI stack drives. A running mission is paused first. The RC transmitter always overrides."
+                    : "A running mission is paused and the vehicle holds position.",
             )}
           </p>
           <div className="robot-form-actions">

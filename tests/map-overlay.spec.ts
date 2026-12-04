@@ -1,6 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 import { GetMissionVersionResponseSchema } from "../src/gen/orgcs/api/v1/mission_service_pb";
 import { stubBackend, login, binary, type StubOptions } from "./backend-stub";
+import { MissionRunState } from "../src/gen/orgcs/urp/v1/mission_pb";
+import { openStreams, connectedStreamMessages } from "./open-streams";
 
 const viewer = ["robot.view", "media.view", "alert.view", "mission.view"];
 // Main robot (API ROBOT, UGV at 21.029,105.853) runs mission m-1 v2, at item 1.
@@ -52,6 +54,67 @@ async function tiles(page: Page) {
     }),
   );
 }
+
+test("live mission overlays clear after a terminal mission is disarmed and return for a new upload", async ({
+  page,
+}) => {
+  await tiles(page);
+  const progress = { ...mission.mission!, state: MissionRunState.ACTIVE };
+  const mode = { mode: "AUTO", operatingMode: 3, armed: true };
+  await stubBackend(page, viewer, { ...mission, mission: progress });
+  const closeStreams = await openStreams(
+    page,
+    connectedStreamMessages([
+      {
+        robotId: "api-ugv",
+        freshness: 1,
+        ageMs: 0n,
+        state: {
+          mission: progress,
+          mode,
+          quality: 3,
+          positionValid: true,
+          position: { latitudeDeg: 21.029, longitudeDeg: 105.853 },
+        },
+      },
+    ]),
+  );
+  try {
+    await login(page);
+    const pins = page.locator('.map-wp[data-robot="api-ugv"]');
+    await expect(pins).toHaveCount(3);
+    await expect(page.locator('.map-goal[data-robot="api-ugv"]')).toHaveCount(
+      1,
+    );
+    progress.state = MissionRunState.PAUSED;
+    await expect(pins).toHaveCount(3);
+    for (const state of [
+      MissionRunState.COMPLETED,
+      MissionRunState.ABORTED,
+      MissionRunState.FAILED,
+    ]) {
+      mode.armed = true;
+      progress.state = state;
+      await expect(pins).toHaveCount(3);
+      if (state === MissionRunState.COMPLETED)
+        await expect(pins.filter({ hasText: "✓" })).toHaveCount(3);
+      mode.armed = false;
+      await expect(pins).toHaveCount(0);
+      await expect(page.locator('.map-goal[data-robot="api-ugv"]')).toHaveCount(
+        0,
+      );
+    }
+    for (const state of [MissionRunState.UPLOADED, MissionRunState.IDLE]) {
+      progress.state = state;
+      await expect(pins).toHaveCount(3);
+      await expect(page.locator('.map-goal[data-robot="api-ugv"]')).toHaveCount(
+        1,
+      );
+    }
+  } finally {
+    await closeStreams();
+  }
+});
 
 test("each robot has its own color: marker, speed label, home and goal markers, robot cards", async ({
   page,
@@ -105,9 +168,9 @@ test("each robot has its own color: marker, speed label, home and goal markers, 
   ).toBe(ugvColor);
 
   const cards = page.locator(".map-robot-card");
-  // Small map: the fleet column already lists the robots, no cards on the map.
-  await expect(cards).toHaveCount(0);
-  await page.getByRole("button", { name: "Expand map" }).click();
+  // Robot cards are available in the live map by default.
+  await expect(cards).toHaveCount(2);
+  await page.getByRole("button", { name: "Fullscreen map" }).click();
   // Expanded: the map fills the window and the robot cards sit on it.
   const shell = await page.locator(".map-shell").boundingBox();
   const vp = page.viewportSize()!;
@@ -123,13 +186,13 @@ test("each robot has its own color: marker, speed label, home and goal markers, 
   await expect(cards.filter({ hasText: "API BOAT" })).toHaveClass(/selected/);
 
   // Cards can be hidden from the map controls.
-  await page.getByRole("button", { name: "Robot cards" }).click();
+  await page.getByRole("button", { name: "Robot list", exact: true }).click();
   await expect(cards).toHaveCount(0);
-  await page.getByRole("button", { name: "Robot cards" }).click();
+  await page.getByRole("button", { name: "Robot list", exact: true }).click();
   await expect(cards).toHaveCount(2);
-  // Escape returns to the normal layout: cards gone again.
+  // Escape restores app chrome; the live map retains its panels.
   await page.keyboard.press("Escape");
-  await expect(cards).toHaveCount(0);
+  await expect(cards).toHaveCount(2);
   // Back in the normal layout, the side panel shows the robot picked on the map.
   await expect(page.getByRole("heading", { name: "API BOAT" })).toBeVisible();
 });
@@ -150,8 +213,8 @@ test("a robot without a GPS fix has no marker but keeps its card, marked No GPS"
     ],
   });
   await login(page);
-  await expect(page.locator(".map-robot-card")).toHaveCount(0);
-  await page.getByRole("button", { name: "Expand map" }).click();
+  await expect(page.locator(".map-robot-card")).toHaveCount(2);
+  await page.getByRole("button", { name: "Fullscreen map" }).click();
   await expect(page.locator(".map-robot-card")).toHaveCount(2);
   await expect(
     page.locator('.robot-map-marker[data-robot="api-indoor"]'),

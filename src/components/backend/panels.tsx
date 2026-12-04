@@ -1,36 +1,76 @@
 "use client";
+// Backend-backed panels: telemetry details, events, alerts and the fleet overview.
 import { useCallback, useEffect, useState } from "react";
 import { Activity, ShieldCheck, Satellite, Plug, Download } from "lucide-react";
 import {
   useBackend,
   usePermission,
   backendAlertEvents,
+  useBackendFleet,
+  useVisibleAlerts,
 } from "@/lib/backend/store";
 import { apiError } from "@/lib/backend/api";
 import { useGcs } from "@/lib/store";
 import { useI18n } from "@/lib/i18n";
 import type { Robot } from "@/lib/fleet";
+import {
+  snapshotAgeMs,
+  effectiveFreshness,
+} from "@/lib/backend/telemetry-freshness";
 import { Freshness } from "@/gen/orgcs/api/v1/telemetry_service_pb";
 import { CommandStatus } from "@/gen/orgcs/api/v1/control_service_pb";
 import { CommandKind } from "@/gen/orgcs/urp/v1/identity_pb";
 import { LandedState, ControlSource } from "@/gen/orgcs/urp/v1/state_pb";
-import { DataQuality } from "@/gen/orgcs/urp/v1/common_pb";
+import { Availability, DataQuality } from "@/gen/orgcs/urp/v1/common_pb";
 import {
   AlertState,
   AuditOutcome,
   type AuditEntry,
 } from "@/gen/orgcs/api/v1/audit_service_pb";
 import { Badge, EventIcon, downloadJson, VehicleIcon } from "../ui";
+import { RobotConfigurationPanel } from "./robot-configuration";
+import { RobotCapabilities } from "./robot-capabilities";
 import { BackendControl } from "./control";
 import { BackendCamera } from "./camera";
 import { RobotHistory, RobotEvents, RobotAdmin } from "./robot-insights";
 import { RobotOwnership } from "./ownership";
-export function BackendTelemetryPanel({ robot }: { robot: Robot }) {
+import { telemetryNumber, hasKnownQuality } from "@/lib/telemetry-values";
+import { MissionProgress } from "../mission-progress";
+
+const diagnosticValue = (
+  value: number | undefined,
+  digits: number,
+  unit: string,
+  fallback: string,
+) =>
+  typeof value === "number" && Number.isFinite(value)
+    ? `${value.toFixed(digits)}${unit}`
+    : fallback;
+
+const diagnosticUptime = (seconds: bigint | undefined, fallback: string) => {
+  if (seconds === undefined) return fallback;
+  const totalMinutes = Number(seconds / 60n);
+  if (!Number.isSafeInteger(totalMinutes) || totalMinutes < 0) return fallback;
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
+};
+
+export function BackendTelemetryPanel({
+  robot,
+  detailsOnly = false,
+}: {
+  robot: Robot;
+  detailsOnly?: boolean;
+}) {
   const tr = useI18n();
   const snapshot = useBackend((s) => s.snapshots[robot.id]);
   const health = useBackend((s) => s.health[robot.id]?.health);
   const registry = useBackend((s) => s.registry[robot.id]);
   const linked = useBackend((s) => s.connected.telemetry);
+  const configurationSession = useBackend(
+    (s) => `${s.apiUrl}:${s.principal?.subject ?? ""}`,
+  );
   const arrivals = useBackend((s) => s.arrivals);
   const [now, setNow] = useState(0);
   const [tab, setTab] = useState("Telemetry");
@@ -39,18 +79,27 @@ export function BackendTelemetryPanel({ robot }: { robot: Robot }) {
     return () => clearInterval(id);
   }, []);
   const state = snapshot?.state;
-  const age = snapshot
-    ? Math.round(
-        Number(snapshot.ageMs) + Math.max(0, now - (arrivals[robot.id] ?? now)),
-      )
-    : undefined;
-  const fresh =
-    linked &&
-    snapshot?.freshness === Freshness.FRESH &&
-    (age ?? Infinity) < 2000;
+  const age = snapshotAgeMs(snapshot?.ageMs, arrivals[robot.id], now);
+  const freshness = effectiveFreshness(snapshot?.freshness, age, !!linked);
+  const fresh = freshness === Freshness.FRESH;
   const quality = state ? DataQuality[state.quality] : "UNAVAILABLE";
-  const values =
-    state?.vehicle.case === "usv"
+  const known = hasKnownQuality(state?.quality);
+  const batteryAvailable =
+    known && state?.battery?.availability === Availability.AVAILABLE;
+  const heartbeat = health?.sensors.find(
+    (sensor) => sensor.sensorId === "autopilot_heartbeat",
+  );
+  const validPosition =
+    known &&
+    !!state?.positionValid &&
+    !!state.position &&
+    Number.isFinite(state.position.latitudeDeg) &&
+    Number.isFinite(state.position.longitudeDeg) &&
+    Math.abs(state.position.latitudeDeg) <= 90 &&
+    Math.abs(state.position.longitudeDeg) <= 180;
+  const values = !known
+    ? []
+    : state?.vehicle.case === "usv"
       ? [
           ["Surge", state.vehicle.value.surgeMps, "m/s"],
           ["Sway", state.vehicle.value.swayMps, "m/s"],
@@ -78,6 +127,7 @@ export function BackendTelemetryPanel({ robot }: { robot: Robot }) {
   return (
     <aside
       className={`telemetry-panel backend-telemetry ${fresh ? "" : "data-stale"}`}
+      data-tour="robot-panel"
     >
       <div className="selected-robot">
         <span className="vehicle-icon large" style={{ color: robot.color }}>
@@ -89,7 +139,9 @@ export function BackendTelemetryPanel({ robot }: { robot: Robot }) {
             {robot.id} · {robot.type}
           </span>
         </div>
-        {robot.simulated && <Badge tone="amber">SIM</Badge>}
+        {(robot.simulated || state?.quality === DataQuality.SIMULATED) && (
+          <Badge tone="amber">SIM</Badge>
+        )}
       </div>
       <button
         className="button connection-shortcut"
@@ -100,7 +152,7 @@ export function BackendTelemetryPanel({ robot }: { robot: Robot }) {
       </button>
       <div className="robot-state-line">
         <Badge tone={fresh ? "green" : "amber"}>
-          {snapshot ? tr(Freshness[snapshot.freshness]) : tr("OFFLINE")}
+          {tr(Freshness[freshness])}
         </Badge>
         {!linked && <Badge>{tr("DISCONNECTED")}</Badge>}
         {registry && !registry.enabled && (
@@ -111,7 +163,14 @@ export function BackendTelemetryPanel({ robot }: { robot: Robot }) {
         <Badge>{quality}</Badge>
       </div>
       <div className="panel-tabs">
-        {["Telemetry", "History", "Events", "Diagnostics"].map((t) => (
+        {[
+          "Telemetry",
+          "History",
+          "Events",
+          "Diagnostics",
+          "Capabilities",
+          "Configuration",
+        ].map((t) => (
           <button
             key={t}
             className={t === tab ? "selected" : ""}
@@ -125,12 +184,22 @@ export function BackendTelemetryPanel({ robot }: { robot: Robot }) {
         <>
           <div className="telemetry-grid">
             {[
-              ["Ground speed", state?.groundSpeedMps, "m/s"],
-              ["Heading", state?.headingDeg, "deg"],
+              [
+                "Ground speed",
+                telemetryNumber(state?.groundSpeedMps, state?.quality),
+                "m/s",
+              ],
+              [
+                "Heading",
+                telemetryNumber(state?.headingDeg, state?.quality),
+                "deg",
+              ],
               [
                 "Battery",
-                state?.battery?.availability === 1
-                  ? state.battery.percent
+                state?.battery?.availability === 1 &&
+                state.battery.percent >= 0 &&
+                state.battery.percent <= 100
+                  ? telemetryNumber(state.battery.percent, state.quality)
                   : undefined,
                 "%",
               ],
@@ -140,8 +209,10 @@ export function BackendTelemetryPanel({ robot }: { robot: Robot }) {
                 <span>{tr(String(label))}</span>
                 <strong>
                   {typeof value === "number"
-                    ? value.toFixed(2)
-                    : (value ?? "—")}
+                    ? Number.isFinite(value)
+                      ? value.toFixed(2)
+                      : tr("N/A")
+                    : (value ?? tr("N/A"))}
                   <small>{unit}</small>
                 </strong>
               </div>
@@ -153,12 +224,12 @@ export function BackendTelemetryPanel({ robot }: { robot: Robot }) {
                 <Satellite size={13} />
                 {tr("GNSS position")}
               </span>
-              <Badge tone={state?.positionValid && fresh ? "green" : "amber"}>
-                {tr(state?.positionValid ? "Valid" : "Invalid position")}
+              <Badge tone={validPosition && fresh ? "green" : "amber"}>
+                {tr(validPosition ? "Valid" : "Invalid position")}
               </Badge>
             </div>
             <p className="mono">
-              {state?.positionValid
+              {validPosition
                 ? `${state.position?.latitudeDeg.toFixed(6)}, ${state.position?.longitudeDeg.toFixed(6)}`
                 : "—"}
             </p>
@@ -166,14 +237,25 @@ export function BackendTelemetryPanel({ robot }: { robot: Robot }) {
           {[
             [
               "Attitude (roll / pitch / yaw)",
-              state?.attitudeEulerDeg
+              known &&
+              state?.attitudeEulerDeg &&
+              [
+                state.attitudeEulerDeg.x,
+                state.attitudeEulerDeg.y,
+                state.attitudeEulerDeg.z,
+              ].every(Number.isFinite)
                 ? `${state.attitudeEulerDeg.x.toFixed(1)} / ${state.attitudeEulerDeg.y.toFixed(1)} / ${state.attitudeEulerDeg.z.toFixed(1)}`
                 : undefined,
               "°",
             ],
             [
               "Body velocity x / y",
-              state?.linearVelocityBodyMps
+              known &&
+              state?.linearVelocityBodyMps &&
+              [
+                state.linearVelocityBodyMps.x,
+                state.linearVelocityBodyMps.y,
+              ].every(Number.isFinite)
                 ? `${state.linearVelocityBodyMps.x.toFixed(2)} / ${state.linearVelocityBodyMps.y.toFixed(2)}`
                 : undefined,
               "m/s",
@@ -194,7 +276,11 @@ export function BackendTelemetryPanel({ robot }: { robot: Robot }) {
             <div className="detail-row" key={String(label)}>
               <span>{tr(String(label))}</span>
               <b>
-                {typeof value === "number" ? value.toFixed(2) : (value ?? "—")}{" "}
+                {typeof value === "number"
+                  ? Number.isFinite(value)
+                    ? value.toFixed(2)
+                    : tr("N/A")
+                  : (value ?? tr("N/A"))}{" "}
                 {value === undefined ? "" : unit}
               </b>
             </div>
@@ -203,7 +289,11 @@ export function BackendTelemetryPanel({ robot }: { robot: Robot }) {
             <div className="detail-row" key={String(label)}>
               <span>{tr(String(label))}</span>
               <b>
-                {typeof value === "number" ? value.toFixed(2) : (value ?? "—")}{" "}
+                {typeof value === "number"
+                  ? Number.isFinite(value)
+                    ? value.toFixed(2)
+                    : tr("N/A")
+                  : (value ?? tr("N/A"))}{" "}
                 {unit}
               </b>
             </div>
@@ -211,22 +301,85 @@ export function BackendTelemetryPanel({ robot }: { robot: Robot }) {
         </>
       ) : tab === "History" ? (
         <RobotHistory robotId={robot.id} />
+      ) : tab === "Configuration" ? (
+        <RobotConfigurationPanel
+          key={`${configurationSession}:${robot.id}`}
+          robotId={robot.id}
+        />
+      ) : tab === "Capabilities" ? (
+        <RobotCapabilities robotId={robot.id} />
       ) : tab === "Events" ? (
         <RobotEvents robotId={robot.id} />
       ) : (
         <div className="diagnostics">
+          <div className="detail-row">
+            <span>{tr("Battery")}</span>
+            <b>
+              {batteryAvailable &&
+              state?.battery &&
+              Number.isFinite(state.battery.percent) &&
+              state.battery.percent >= 0 &&
+              state.battery.percent <= 100
+                ? `${state.battery.percent.toFixed(1)}%`
+                : tr("N/A")}
+            </b>
+          </div>
           {[
-            ["CPU usage", health ? `${health.cpuPercent.toFixed(1)}%` : "—"],
-            ["Memory", health ? `${health.memoryPercent.toFixed(1)}%` : "—"],
+            [
+              "CPU usage",
+              typeof health?.cpuPercent === "number" &&
+              Number.isFinite(health.cpuPercent)
+                ? `${health.cpuPercent.toFixed(1)}%`
+                : tr("N/A"),
+            ],
+            [
+              "Memory",
+              typeof health?.memoryPercent === "number" &&
+              Number.isFinite(health.memoryPercent)
+                ? `${health.memoryPercent.toFixed(1)}%`
+                : tr("N/A"),
+            ],
+            [
+              "Temperature",
+              diagnosticValue(health?.temperatureC, 1, " °C", tr("N/A")),
+            ],
+            ["Uptime", diagnosticUptime(health?.uptimeS, tr("N/A"))],
+            [
+              "Voltage",
+              batteryAvailable
+                ? diagnosticValue(state?.battery?.voltageV, 2, " V", tr("N/A"))
+                : tr("N/A"),
+            ],
+            [
+              "Current",
+              batteryAvailable
+                ? diagnosticValue(state?.battery?.currentA, 2, " A", tr("N/A"))
+                : tr("N/A"),
+            ],
+            [
+              "Time remaining",
+              batteryAvailable
+                ? diagnosticValue(
+                    state?.battery?.remainingS,
+                    0,
+                    " s",
+                    tr("N/A"),
+                  )
+                : tr("N/A"),
+            ],
             [
               "Round-trip time",
-              health?.link ? `${health.link.rttMs.toFixed(1)} ms` : "—",
+              typeof health?.link?.rttMs === "number" &&
+              Number.isFinite(health.link.rttMs)
+                ? `${health.link.rttMs.toFixed(1)} ms`
+                : tr("N/A"),
             ],
             [
               "Packet loss",
-              health?.link
+              typeof health?.link?.packetLossPercent === "number" &&
+              Number.isFinite(health.link.packetLossPercent)
                 ? `${health.link.packetLossPercent.toFixed(2)}%`
-                : "—",
+                : tr("N/A"),
             ],
             ["Firmware", registry?.identity?.firmwareVersion || "—"],
           ].map(([label, value]) => (
@@ -235,28 +388,74 @@ export function BackendTelemetryPanel({ robot }: { robot: Robot }) {
               <b>{value}</b>
             </div>
           ))}
+          {!batteryAvailable && (
+            <div className="detail-row">
+              <span>{tr("Battery status")}</span>
+              <b>{tr("Autopilot reports no battery data")}</b>
+            </div>
+          )}
+          <div className="detail-row">
+            <span>{tr("Autopilot heartbeat")}</span>
+            <b>
+              {heartbeat ? (
+                <>
+                  <Badge
+                    tone={
+                      heartbeat.availability === Availability.AVAILABLE
+                        ? "green"
+                        : "amber"
+                    }
+                  >
+                    {tr(
+                      heartbeat.availability === Availability.AVAILABLE
+                        ? "OK"
+                        : "LOST",
+                    )}
+                  </Badge>{" "}
+                  {heartbeat.lastUpdateAgeMs >= 0n
+                    ? `${heartbeat.lastUpdateAgeMs} ms`
+                    : tr("N/A")}{" "}
+                  ·{" "}
+                  {heartbeat.rateHz > 0
+                    ? `${heartbeat.rateHz.toFixed(1)} Hz`
+                    : tr("N/A")}
+                </>
+              ) : (
+                tr("N/A")
+              )}
+            </b>
+          </div>
           {health?.adapters.map((a) => (
             <div className="detail-row" key={a.name}>
               <span>{a.name}</span>
-              <Badge tone={a.healthy ? "green" : "amber"}>
-                {a.healthy ? tr("Healthy") : a.message}
-              </Badge>
+              <b>
+                <Badge tone={a.healthy ? "green" : "amber"}>
+                  {tr(a.healthy ? "Healthy" : "Unhealthy")}
+                </Badge>{" "}
+                {a.message}
+              </b>
             </div>
           ))}
         </div>
       )}
-      <BackendCamera robotId={robot.id} />
-      <BackendControl robotId={robot.id} />
+      {!detailsOnly && (
+        <>
+          <BackendCamera robotId={robot.id} />
+          <BackendControl robotId={robot.id} />
+          <MissionProgress robotId={robot.id} />
+        </>
+      )}
       <RobotOwnership robotId={robot.id} />
       <RobotAdmin robotId={robot.id} />
     </aside>
   );
 }
+export { BackendControl } from "./control";
 export function BackendEvents() {
   const tr = useI18n();
   const commands = useBackend((s) => s.commands);
-  const alerts = useBackend((s) => s.alerts);
-  const active = Object.values(alerts)
+  const alerts = useVisibleAlerts();
+  const active = alerts
     .filter((a) => a.state === AlertState.ACTIVE)
     .sort(
       (a, b) =>
@@ -304,8 +503,8 @@ export function BackendEvents() {
 export function BackendAlerts() {
   const tr = useI18n();
   const api = useBackend((s) => s.api);
-  const alerts = useBackend((s) => s.alerts);
-  const robots = useBackend((s) => s.robots);
+  const alerts = useVisibleAlerts();
+  const robots = useBackendFleet();
   const canAck = usePermission("alert.ack");
   const canAudit = usePermission("audit.view");
   const [filter, setFilter] = useState<"active" | "all">("active");
@@ -347,7 +546,7 @@ export function BackendAlerts() {
   }, [loadAudit]);
   const seconds = (a: { raisedAt?: { seconds: bigint } }) =>
     Number(a.raisedAt?.seconds ?? 0n);
-  const list = Object.values(alerts)
+  const list = alerts
     .filter((a) => filter === "all" || a.state === AlertState.ACTIVE)
     .sort(
       (a, b) =>
@@ -366,7 +565,7 @@ export function BackendAlerts() {
         <button
           className="button"
           onClick={() =>
-            downloadJson("backend-events.json", backendAlertEvents())
+            downloadJson("backend-events.json", backendAlertEvents(list))
           }
         >
           <Download size={13} />
@@ -505,7 +704,7 @@ export function BackendAlerts() {
 }
 export function BackendOverview() {
   const tr = useI18n();
-  const robots = useBackend((s) => s.robots);
+  const robots = useBackendFleet();
   return (
     <div className="workspace-view">
       <div className="view-intro">

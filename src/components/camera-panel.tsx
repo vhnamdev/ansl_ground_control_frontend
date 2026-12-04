@@ -1,4 +1,5 @@
 "use client";
+// Camera panel of the offline demo mode (simulated feed).
 import { useI18n } from "@/lib/i18n";
 import { useState } from "react";
 import { Camera, Maximize2, VideoOff, Expand, Radio } from "lucide-react";

@@ -1,9 +1,9 @@
 "use client";
-import { useFleet, useBackend } from "@/lib/backend/store";
+import { useFleet, useBackend, useVisibleAlerts } from "@/lib/backend/store";
 import { useI18n } from "@/lib/i18n";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   LayoutDashboard,
   Navigation,
@@ -21,8 +21,6 @@ import {
   ArrowUpRight,
   ShieldCheck,
   Clock3,
-  Check,
-  X,
   Play,
   Pause,
   Menu,
@@ -30,12 +28,15 @@ import {
   Satellite,
   Signal,
   Expand,
+  Database,
+  RotateCcw,
+  UserCog,
 } from "lucide-react";
 import { useGcs, type Section } from "@/lib/store";
 import { UsersView } from "./backend/users";
+import { TeamPanel, TeamStopButton } from "./backend/team";
 import { routeDistance } from "@/lib/fleet";
 import { FleetPanel } from "./fleet-panel";
-import { TelemetryPanel } from "./telemetry-panel";
 import { EventsPanel } from "./events-panel";
 import { MissionPlanner } from "./mission-planner";
 import {
@@ -48,15 +49,21 @@ import { BackendRuntime } from "./backend/runtime";
 import { oidc } from "@/lib/backend/auth";
 import { BackendConnection } from "./backend/connection";
 import {
-  BackendTelemetryPanel,
   BackendAlerts,
   BackendEvents,
   BackendOverview,
+  BackendControl,
 } from "./backend/panels";
 import { BackendMissionPlanner } from "./backend/missions";
+import { FleetMissions } from "./backend/fleet-missions";
 import { RobotConnectionDialog } from "./robot-connection";
 import { AppearanceControls } from "./preferences";
 import { Badge, VehicleIcon, Modal } from "./ui";
+import { ReplayPage } from "./replay-page";
+import { Toaster } from "./toaster";
+import { notify, toast } from "@/lib/toast";
+import { Onboarding } from "./onboarding";
+
 const OperationsMap = dynamic(() => import("./operations-map"), {
   ssr: false,
   loading: () => (
@@ -66,19 +73,24 @@ const OperationsMap = dynamic(() => import("./operations-map"), {
     </div>
   ),
 });
+
 const navigation = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "operations", label: "Live operations", icon: Navigation },
   { id: "missions", label: "Missions", icon: Route },
+  { id: "team", label: "Team", icon: Users },
   { id: "robots", label: "Robots", icon: CarFront },
   { id: "alerts", label: "Alerts & audit", icon: Bell },
   { id: "users", label: "Users", icon: Users },
+  { id: "replay", label: "Replay", icon: Database },
 ] as const;
-// Short labels shown under the rail icons (the full name stays in aria-label).
+
 const railLabel: Partial<Record<string, string>> = {
   operations: "Control",
   alerts: "Alerts",
+  replay: "Replay",
 };
+
 const titles: Record<
   Section,
   { eyebrow: string; title: string; description: string }
@@ -100,6 +112,12 @@ const titles: Record<
     description:
       "Draw the route, check it, upload it to the robot, then start it.",
   },
+  team: {
+    eyebrow: "TEAM OPERATIONS",
+    title: "Team",
+    description:
+      "Pick robots and roles, draw the search area and command the team.",
+  },
   robots: {
     eyebrow: "FLEET MANAGEMENT",
     title: "Robot registry",
@@ -115,22 +133,27 @@ const titles: Record<
     title: "Accounts",
     description: "Who can see and drive which robots starts here.",
   },
+  replay: {
+    eyebrow: "HISTORICAL ANALYSIS",
+    title: "Replay",
+    description: "Review recorded telemetry and robot behavior.",
+  },
   settings: {
     eyebrow: "ADMINISTRATION",
     title: "Workspace settings",
     description: "Language, theme and display preferences.",
   },
 };
+
 export function GroundControl() {
   const tr = useI18n();
   const robots = useFleet();
   const backendMode = useBackend((s) => s.mode) === "backend";
-  const backendAlerts = useBackend((s) => s.alerts);
+  const backendAlerts = useVisibleAlerts();
   const backendError = useBackend((s) => s.error);
   const snapshots = useBackend((s) => s.snapshots);
   const principal = useBackend((s) => s.principal);
   const sessionExpired = useBackend((s) => s.sessionExpired);
-  // Admin accounts only, and only against a real backend.
   const canManageUsers =
     backendMode && !!principal?.permissions.includes("user.manage");
   const api = useBackend((s) => s.api);
@@ -141,15 +164,18 @@ export function GroundControl() {
     const poll = () =>
       api.users
         .listPasswordResetRequests({})
-        .then((r) => live && setPendingResets(r.requests.length))
+        .then((result) => {
+          if (live) setPendingResets(result.requests.length);
+        })
         .catch(() => {});
     void poll();
-    const t = setInterval(poll, 30_000);
+    const timer = setInterval(poll, 30_000);
     return () => {
       live = false;
-      clearInterval(t);
+      clearInterval(timer);
     };
   }, [canManageUsers, api]);
+
   const section = useGcs((s) => s.section);
   const setSection = useGcs((s) => s.setSection);
   const selectedId = useGcs((s) => s.selectedId);
@@ -164,20 +190,20 @@ export function GroundControl() {
   const missionName = useGcs((s) => s.missionName);
   const waypoints = useGcs((s) => s.waypoints);
   const [clock, setClock] = useState("—:—:—");
-  const [toast, setToast] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [help, setHelp] = useState(false);
   const [mobileFleet, setMobileFleet] = useState(false);
-  const [fullMap, setFullMap] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
   const [missionSeconds, setMissionSeconds] = useState(0);
-  const notify = useCallback((message: string) => setToast(message), []);
+  const [userMenu, setUserMenu] = useState(false);
+  const [tourReplay, setTourReplay] = useState(0);
   const robot = robots.find((r) => r.id === selectedId) ?? robots[0];
   const mockAttention = events.filter(
     (e) => e.severity === "warning" && !acknowledged.includes(e.id),
   ).length;
   const attention = backendMode
-    ? Object.values(backendAlerts).filter((a) => a.state === 1).length
+    ? backendAlerts.filter((a) => a.state === 1).length
     : mockAttention;
   useEffect(() => {
     const update = () =>
@@ -191,11 +217,6 @@ export function GroundControl() {
     const id = setInterval(() => useGcs.getState().step(), refresh * 1000);
     return () => clearInterval(id);
   }, [refresh, backendMode]);
-  useEffect(() => {
-    if (!toast) return;
-    const id = setTimeout(() => setToast(""), 4500);
-    return () => clearTimeout(id);
-  }, [toast]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
@@ -213,7 +234,8 @@ export function GroundControl() {
         setSearchOpen(false);
         setHelp(false);
         setMobileFleet(false);
-        setFullMap(false);
+        setFullscreen(false);
+        setUserMenu(false);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -244,9 +266,12 @@ export function GroundControl() {
     }
   }, [missionState]);
   const title = titles[section];
-  const isMap = section === "operations" || section === "missions";
+  const isMap =
+    section === "operations" || section === "missions" || section === "team";
   return (
-    <div className="app-shell">
+    <div
+      className={`app-shell ${section === "operations" ? "live-operations" : ""} ${fullscreen ? "workspace-fullscreen" : ""}`}
+    >
       <BackendRuntime />
       <header className="topbar">
         <Link
@@ -298,16 +323,46 @@ export function GroundControl() {
             <Bell size={17} />
             {attention > 0 && <i />}
           </button>
-          <button
-            className="user-avatar"
-            onClick={() => setSection("settings")}
-            title={tr("Workspace preferences")}
-            aria-label={tr("Open workspace preferences")}
-          >
-            {principal
-              ? principal.username.slice(0, 2).toUpperCase()
-              : tr("HN")}
-          </button>
+          <div className="user-menu-wrap">
+            <button
+              className="user-avatar"
+              onClick={() => setUserMenu((value) => !value)}
+              title={tr("User menu")}
+              aria-label={tr("Open user menu")}
+              aria-expanded={userMenu}
+              aria-haspopup="menu"
+            >
+              {principal
+                ? principal.username.slice(0, 2).toUpperCase()
+                : tr("HN")}
+            </button>
+            {userMenu && (
+              <div className="user-menu" role="menu">
+                <button
+                  role="menuitem"
+                  onClick={() => {
+                    setSection("settings");
+                    setUserMenu(false);
+                  }}
+                >
+                  <UserCog size={14} />
+                  {tr("Workspace preferences")}
+                </button>
+                {principal && (
+                  <button
+                    role="menuitem"
+                    onClick={() => {
+                      setTourReplay((value) => value + 1);
+                      setUserMenu(false);
+                    }}
+                  >
+                    <RotateCcw size={14} />
+                    {tr("Show tour again")}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </header>
       <nav className="nav-rail" aria-label={tr("Main navigation")}>
@@ -321,6 +376,7 @@ export function GroundControl() {
                 aria-label={tr(label)}
                 aria-current={section === id ? "page" : undefined}
                 className={section === id ? "selected" : ""}
+                data-tour={id === "missions" ? "missions" : undefined}
                 onClick={() => setSection(id)}
               >
                 <Icon size={21} />
@@ -392,7 +448,7 @@ export function GroundControl() {
                 className="button"
                 onClick={() => {
                   setSimulation(!simulation);
-                  notify(
+                  toast.info(
                     simulation
                       ? "Mock telemetry paused."
                       : "Mock telemetry resumed.",
@@ -406,7 +462,10 @@ export function GroundControl() {
             {section === "operations" && (
               <button
                 className="button primary"
-                onClick={() => setSection("missions")}
+                onClick={() => {
+                  setFullscreen(false);
+                  setSection("missions");
+                }}
               >
                 <Route size={14} />
                 {tr("Plan mission")}
@@ -561,34 +620,58 @@ export function GroundControl() {
           </div>
         ) : isMap ? (
           <div
-            className={`operations-layout ${section === "missions" ? "planning-layout" : ""} ${fullMap ? "map-expanded" : ""}`}
+            className={`operations-layout ${section === "missions" || section === "team" ? "planning-layout" : "live-map-layout"} ${fullscreen ? "map-expanded" : ""}`}
           >
-            <div className="operations-center">
+            <div className="operations-center" data-tour="map">
               <div className="map-section-header">
                 <div>
                   <MapIcon size={15} />
-                  <strong>
-                    {section === "missions"
-                      ? tr("Mission canvas")
-                      : tr("Operational map")}
-                  </strong>
+                  {section === "team" ? (
+                    <strong>{tr("Team")}</strong>
+                  ) : section === "missions" ? (
+                    <strong>{tr("Mission canvas")}</strong>
+                  ) : (
+                    <h1 className="live-map-title">{tr("Live operations")}</h1>
+                  )}
                   <span className="map-header-divider" />
                   <span>
                     {section === "missions"
-                      ? tr(`${waypoints.length} waypoints`)
-                      : tr(`${robots.length} robots in workspace`)}
+                      ? `${tr(`${waypoints.length} waypoints`)}`
+                      : `${tr(`${robots.length} robots in workspace`)}`}
                   </span>
                 </div>
                 <div>
+                  {section === "operations" && (
+                    <>
+                      {backendMode && <MapTypeSwitch />}
+                      {!backendMode && (
+                        <button
+                          className="button"
+                          onClick={() => setSimulation(!simulation)}
+                        >
+                          {simulation ? tr("Pause") : tr("Resume")}
+                        </button>
+                      )}
+                      <button
+                        className="button"
+                        onClick={() => {
+                          setFullscreen(false);
+                          setSection("missions");
+                        }}
+                      >
+                        {tr("Plan mission")}
+                      </button>
+                    </>
+                  )}
                   <span className="map-health">
                     <Satellite size={12} />
                     {tr("WGS84")}
                   </span>
                   <button
                     className="icon-button"
-                    onClick={() => setFullMap(!fullMap)}
+                    onClick={() => setFullscreen(!fullscreen)}
                     aria-label={tr(
-                      fullMap ? "Exit expanded map" : "Expand map",
+                      fullscreen ? "Exit fullscreen" : "Fullscreen map",
                     )}
                   >
                     <Expand size={14} />
@@ -597,105 +680,126 @@ export function GroundControl() {
               </div>
               <OperationsMap
                 key={backendMode ? "backend" : "mock"}
-                expanded={fullMap}
+                fullscreen={fullscreen}
+                workspace={section === "operations"}
+                team={section === "team"}
                 planning={
                   section === "missions" &&
                   missionState !== "running" &&
                   missionState !== "paused"
                 }
               />
-              {backendMode ? (
-                <div className="mission-progress">
-                  <Route size={17} />
-                  <div>
-                    <span className="mini-label">
-                      {tr("Robot mission state")}
-                    </span>
-                    <p className="small">
-                      {snapshots[robot!.id]?.state?.mission?.missionId
-                        ? `${snapshots[robot!.id].state!.mission!.missionId} · ${snapshots[robot!.id].state!.mission!.currentIndex} / ${snapshots[robot!.id].state!.mission!.totalItems}`
-                        : tr("No robot mission reported")}
-                    </p>
-                  </div>
-                </div>
-              ) : (
-                <div className="mission-progress">
-                  <span className="mission-icon">
+              {section === "missions" &&
+                (backendMode ? (
+                  <div className="mission-progress">
                     <Route size={17} />
-                  </span>
-                  <div className="mission-progress-name">
-                    <span>
-                      {missionState === "running" || missionState === "paused"
-                        ? tr("SIMULATED MISSION")
-                        : tr("SELECTED MISSION")}
-                    </span>
-                    <strong>
-                      {missionName || "Untitled mission"}
-                      <Badge>
-                        {missionState === "running"
-                          ? tr("RUNNING")
-                          : missionState === "paused"
-                            ? tr("PAUSED")
-                            : missionState === "completed"
-                              ? tr("COMPLETED")
-                              : tr("PREVIEW")}
-                      </Badge>
-                    </strong>
-                  </div>
-                  <div className="progress-track">
                     <div>
-                      <span>
-                        {missionState === "running" ||
-                        missionState === "paused" ||
-                        missionState === "completed"
-                          ? tr(
-                              `${Math.min(waypoints.length, Math.floor((progress / 100) * waypoints.length))} / ${waypoints.length} waypoints`,
-                            )
-                          : tr(`${waypoints.length} waypoints`)}
+                      <span className="mini-label">
+                        {tr("Robot mission state")}
                       </span>
-                      <b>
-                        {missionState === "running" ||
-                        missionState === "paused" ||
-                        missionState === "completed"
-                          ? tr(`${progress}%`)
-                          : tr("Draft")}
-                      </b>
-                    </div>
-                    <div className="progress-bar">
-                      <span
-                        style={{
-                          width: `${missionState === "running" || missionState === "paused" || missionState === "completed" ? progress : 0}%`,
-                        }}
-                      />
+                      <p className="small">
+                        {snapshots[robot!.id]?.state?.mission?.missionId
+                          ? `${snapshots[robot!.id].state!.mission!.missionId} · ${snapshots[robot!.id].state!.mission!.currentIndex} / ${snapshots[robot!.id].state!.mission!.totalItems}`
+                          : tr("No robot mission reported")}
+                      </p>
                     </div>
                   </div>
-                  <span className="mission-distance">
-                    {Math.round(routeDistance(waypoints))}
-                    {tr("m")}
-                    <small>{tr("total distance")}</small>
-                  </span>
-                  <button
-                    className="icon-button"
-                    aria-label={tr("Edit mission")}
-                    onClick={() => setSection("missions")}
-                  >
-                    <ArrowUpRight size={16} />
-                  </button>
-                </div>
-              )}
-              {backendMode ? <BackendEvents /> : <EventsPanel />}
+                ) : (
+                  <div className="mission-progress">
+                    <span className="mission-icon">
+                      <Route size={17} />
+                    </span>
+                    <div className="mission-progress-name">
+                      <span>
+                        {missionState === "running" || missionState === "paused"
+                          ? tr("SIMULATED MISSION")
+                          : tr("SELECTED MISSION")}
+                      </span>
+                      <strong>
+                        {missionName || "Untitled mission"}
+                        <Badge>
+                          {missionState === "running"
+                            ? tr("RUNNING")
+                            : missionState === "paused"
+                              ? tr("PAUSED")
+                              : missionState === "completed"
+                                ? tr("COMPLETED")
+                                : tr("PREVIEW")}
+                        </Badge>
+                      </strong>
+                    </div>
+                    <div className="progress-track">
+                      <div>
+                        <span>
+                          {missionState === "running" ||
+                          missionState === "paused" ||
+                          missionState === "completed"
+                            ? tr(
+                                `${Math.min(waypoints.length, Math.floor((progress / 100) * waypoints.length))} / ${waypoints.length} waypoints`,
+                              )
+                            : tr(`${waypoints.length} waypoints`)}
+                        </span>
+                        <b>
+                          {missionState === "running" ||
+                          missionState === "paused" ||
+                          missionState === "completed"
+                            ? tr(`${progress}%`)
+                            : tr("Draft")}
+                        </b>
+                      </div>
+                      <div className="progress-bar">
+                        <span
+                          style={{
+                            width: `${missionState === "running" || missionState === "paused" || missionState === "completed" ? progress : 0}%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+                    <span className="mission-distance">
+                      {Math.round(routeDistance(waypoints))}
+                      {tr("m")}
+                      <small>{tr("total distance")}</small>
+                    </span>
+                    <button
+                      className="icon-button"
+                      aria-label={tr("Edit mission")}
+                      onClick={() => {
+                        setFullscreen(false);
+                        setSection("missions");
+                      }}
+                    >
+                      <ArrowUpRight size={16} />
+                    </button>
+                  </div>
+                ))}
+              {section === "missions" &&
+                (backendMode ? <BackendEvents /> : <EventsPanel />)}
             </div>
-            {section === "missions" ? (
+            {section === "team" ? (
+              <div className="mission-sidebar">
+                {backendMode ? (
+                  <TeamPanel />
+                ) : (
+                  <p className="team-panel">
+                    {tr("The Team page needs a connected backend.")}
+                  </p>
+                )}
+              </div>
+            ) : section === "missions" ? (
               backendMode ? (
-                <BackendMissionPlanner robot={robot!} notify={notify} />
+                <div className="mission-sidebar">
+                  <BackendControl robotId={robot!.id} missionControls={false} />
+                  <FleetMissions />
+                  <BackendMissionPlanner
+                    key={robot!.id}
+                    robot={robot!}
+                    notify={notify}
+                  />
+                </div>
               ) : (
                 <MissionPlanner notify={notify} />
               )
-            ) : backendMode ? (
-              <BackendTelemetryPanel key={robot!.id} robot={robot!} />
-            ) : (
-              <TelemetryPanel key={robot!.id} robot={robot!} notify={notify} />
-            )}
+            ) : null}
           </div>
         ) : section === "overview" ? (
           backendMode ? (
@@ -707,6 +811,8 @@ export function GroundControl() {
           <RobotRegistry />
         ) : section === "users" && canManageUsers ? (
           <UsersView />
+        ) : section === "replay" ? (
+          <ReplayPage />
         ) : section === "alerts" ? (
           backendMode ? (
             <BackendAlerts />
@@ -741,21 +847,9 @@ export function GroundControl() {
         </footer>
       </main>
       <RobotConnectionDialog notify={notify} />
-      {toast && (
-        <div className="toast" role="status">
-          <span className="toast-icon">
-            <Check size={15} />
-          </span>
-          {tr(toast)}
-          <button
-            className="icon-button"
-            aria-label={tr("Dismiss notification")}
-            onClick={() => setToast("")}
-          >
-            <X size={14} />
-          </button>
-        </div>
-      )}
+      <Onboarding replayKey={tourReplay} />
+      <Toaster />
+      {backendMode && <TeamStopButton />}
       {searchOpen && (
         <Modal
           title={tr("Find your next destination")}
@@ -866,6 +960,32 @@ export function GroundControl() {
           </button>
         </Modal>
       )}
+    </div>
+  );
+}
+
+/** Outdoor / indoor switch for the live operations map. */
+function MapTypeSwitch() {
+  const tr = useI18n();
+  const mapType = useGcs((s) => s.mapType);
+  const setMapType = useGcs((s) => s.setMapType);
+  return (
+    <div
+      className="map-type-switch"
+      role="radiogroup"
+      aria-label={tr("Map type")}
+    >
+      {(["outdoor", "indoor"] as const).map((type) => (
+        <button
+          key={type}
+          type="button"
+          role="radio"
+          aria-checked={mapType === type}
+          onClick={() => setMapType(type)}
+        >
+          {tr(type === "outdoor" ? "Outdoor map" : "Indoor map")}
+        </button>
+      ))}
     </div>
   );
 }

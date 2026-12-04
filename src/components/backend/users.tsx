@@ -1,4 +1,5 @@
 "use client";
+// Admin page: accounts and password reset requests.
 import { useCallback, useEffect, useState } from "react";
 import { KeyRound, Trash2, UserPlus, RefreshCw } from "lucide-react";
 import { useBackend } from "@/lib/backend/store";
@@ -9,6 +10,7 @@ import type {
 } from "@/gen/orgcs/api/v1/user_service_pb";
 import { useI18n } from "@/lib/i18n";
 import { Badge, Modal } from "../ui";
+import { toast } from "@/lib/toast";
 
 const MIN_PASSWORD = 12;
 const USERNAME = /^[a-z0-9][a-z0-9._-]{2,31}$/;
@@ -20,7 +22,7 @@ type Dialog =
   | null;
 
 /**
- * Admin account management (spec §7.3, §7.5): members and viewers only;
+ * Admin account management: members and viewers only;
  * admin accounts are managed in Keycloak. The admin types the password and
  * hands it over in person, so it is not marked temporary. Members can also
  * reset their own password from the sign-in page (email link).
@@ -72,15 +74,18 @@ export function UsersView() {
     setReason("");
     setError("");
   }
-  async function run(fn: () => Promise<unknown>) {
+  async function run(fn: () => Promise<unknown>, success = "Account updated.") {
     setBusy(true);
     setError("");
     try {
       await fn();
       setDialog(null);
       await load();
+      toast.success(success);
     } catch (e) {
-      setError(apiError(e));
+      const message = apiError(e);
+      setError(message);
+      toast.error({ title: "Could not update account.", detail: message });
     } finally {
       setBusy(false);
     }
@@ -153,11 +158,13 @@ export function UsersView() {
                   disabled={busy}
                   aria-label={`${tr("Approve reset for")} ${r.username}`}
                   onClick={() =>
-                    void run(() =>
-                      api!.users.decidePasswordReset({
-                        requestId: r.requestId,
-                        approve: true,
-                      }),
+                    void run(
+                      () =>
+                        api!.users.decidePasswordReset({
+                          requestId: r.requestId,
+                          approve: true,
+                        }),
+                      "Password reset approved.",
                     )
                   }
                 >
@@ -168,11 +175,13 @@ export function UsersView() {
                   disabled={busy}
                   aria-label={`${tr("Reject reset for")} ${r.username}`}
                   onClick={() =>
-                    void run(() =>
-                      api!.users.decidePasswordReset({
-                        requestId: r.requestId,
-                        approve: false,
-                      }),
+                    void run(
+                      () =>
+                        api!.users.decidePasswordReset({
+                          requestId: r.requestId,
+                          approve: false,
+                        }),
+                      "Password reset rejected.",
                     )
                   }
                 >
@@ -317,8 +326,10 @@ export function UsersView() {
               className="button primary"
               disabled={busy || !createValid}
               onClick={() =>
-                void run(() =>
-                  api!.users.createUser({ username, role, email, password }),
+                void run(
+                  () =>
+                    api!.users.createUser({ username, role, email, password }),
+                  "Account created.",
                 )
               }
             >
@@ -360,12 +371,14 @@ export function UsersView() {
               className="button primary"
               disabled={busy || password.length < MIN_PASSWORD}
               onClick={() =>
-                void run(() =>
-                  api!.users.resetPassword({
-                    username: dialog.user.username,
-                    password,
-                    temporary: false,
-                  }),
+                void run(
+                  () =>
+                    api!.users.resetPassword({
+                      username: dialog.user.username,
+                      password,
+                      temporary: false,
+                    }),
+                  "Password updated.",
                 )
               }
             >
@@ -414,11 +427,13 @@ export function UsersView() {
               className="button danger"
               disabled={busy || confirmText !== dialog.user.username}
               onClick={() =>
-                void run(() =>
-                  api!.users.deleteUser({
-                    username: dialog.user.username,
-                    reason: reason.trim(),
-                  }),
+                void run(
+                  () =>
+                    api!.users.deleteUser({
+                      username: dialog.user.username,
+                      reason: reason.trim(),
+                    }),
+                  "Account deleted.",
                 )
               }
             >

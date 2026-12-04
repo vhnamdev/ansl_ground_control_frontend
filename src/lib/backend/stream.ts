@@ -1,3 +1,4 @@
+// Reconnecting stream loop with backoff and jitter.
 import { Code, ConnectError } from "@connectrpc/connect";
 export async function watchForever<T>(
   open: (signal: AbortSignal) => AsyncIterable<T>,
@@ -7,18 +8,28 @@ export async function watchForever<T>(
   prepare?: () => Promise<void>,
 ) {
   let backoff = 500;
+  let retriedAuthentication = false;
   while (!signal.aborted) {
     try {
       await prepare?.();
       for await (const message of open(signal)) {
         if (signal.aborted) return;
         backoff = 500;
+        retriedAuthentication = false;
         onStatus(true);
         onMessage(message);
       }
       if (!signal.aborted) onStatus(false);
     } catch (error) {
       if (signal.aborted) return;
+      // Reopening obtains a fresh token through the transport interceptor.
+      // Retry authentication once; persistent rejection stops every control path.
+      const code = ConnectError.from(error).code;
+      if (code === Code.Unauthenticated && !retriedAuthentication) {
+        retriedAuthentication = true;
+        onStatus(false);
+        continue;
+      }
       onStatus(false, error);
       if (
         [Code.Unauthenticated, Code.PermissionDenied].includes(

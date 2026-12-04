@@ -15,8 +15,14 @@ test("dead-man sends current bounded setpoints at 10 Hz and stops immediately; r
     renewIntervalMs: 10000,
   });
   const control = {
-    acquireLease: async () => ({ lease }),
-    renewLease: async () => ({ lease }),
+    acquireLease: async () => ({
+      lease,
+      serverTimeUnixNs: BigInt(Date.now()) * 1_000_000n,
+    }),
+    renewLease: async () => ({
+      lease,
+      serverTimeUnixNs: BigInt(Date.now()) * 1_000_000n,
+    }),
     sendSetpoint: async (request: unknown) => {
       sends.push(request);
       return {};
@@ -72,12 +78,16 @@ test("lease loss and renewal failure stop the send loop; no automatic setpoint r
     renewIntervalMs: 100,
   });
   const control = {
-    acquireLease: async () => ({ lease }),
+    acquireLease: async () => ({
+      lease,
+      serverTimeUnixNs: BigInt(Date.now()) * 1_000_000n,
+    }),
     renewLease: async () => {
       if (failRenew) throw new Error("lease lost");
-      return { lease };
+      return { lease, serverTimeUnixNs: BigInt(Date.now()) * 1_000_000n };
     },
-    sendSetpoint: async () => {
+    sendSetpoint: async (request: { setpoint?: { inputEnd?: boolean } }) => {
+      if (request.setpoint?.inputEnd) return {};
       sends++;
       throw new Error("dropped packet");
     },
@@ -123,9 +133,16 @@ test("failed-precondition on a setpoint clears authority and never resends that 
     renewIntervalMs: 10000,
   });
   const control = {
-    acquireLease: async () => ({ lease }),
-    renewLease: async () => ({ lease }),
-    sendSetpoint: async () => {
+    acquireLease: async () => ({
+      lease,
+      serverTimeUnixNs: BigInt(Date.now()) * 1_000_000n,
+    }),
+    renewLease: async () => ({
+      lease,
+      serverTimeUnixNs: BigInt(Date.now()) * 1_000_000n,
+    }),
+    sendSetpoint: async (request: { setpoint?: { inputEnd?: boolean } }) => {
+      if (request.setpoint?.inputEnd) return {};
       sends++;
       throw new ConnectError("lease expired", Code.FailedPrecondition);
     },

@@ -1,5 +1,7 @@
 "use client";
+// Mission planner of the offline demo mode.
 import { useI18n } from "@/lib/i18n";
+import { toast } from "@/lib/toast";
 import { useRef } from "react";
 import {
   Check,
@@ -57,9 +59,11 @@ export function MissionPlanner({ notify }: { notify: (s: string) => void }) {
       if (err) throw new Error(err);
       edit(p.map((v, i) => ({ ...v, id: `import-${i}` })));
       if (typeof data.name === "string") setName(data.name.slice(0, 80));
-      notify("Mission imported. Validate before simulation.");
+      toast.info("Mission imported. Validate before simulation.");
     } catch (err) {
-      notify(err instanceof Error ? err.message : "Unable to import mission.");
+      toast.error(
+        err instanceof Error ? err.message : "Unable to import mission.",
+      );
     }
     e.target.value = "";
   }
@@ -231,7 +235,7 @@ export function MissionPlanner({ notify }: { notify: (s: string) => void }) {
             onClick={() => {
               setState("draft");
               addEvent("Mission simulation stopped", "ATLAS");
-              notify("Simulation stopped. Mission returned to draft.");
+              toast.info("Simulation stopped. Mission returned to draft.");
             }}
           >
             <Square size={13} />
@@ -244,7 +248,7 @@ export function MissionPlanner({ notify }: { notify: (s: string) => void }) {
           disabled={!name.trim()}
           onClick={() => {
             if (error) {
-              notify(error);
+              toast.error(error);
               return;
             }
             if (state === "validated") {
@@ -254,7 +258,7 @@ export function MissionPlanner({ notify }: { notify: (s: string) => void }) {
                 "ATLAS",
                 "success",
               );
-              notify("Mission running in simulator only.");
+              toast.info("Mission running in simulator only.");
             } else {
               setState("validated");
               notify("Route validated. Ready to simulate.");

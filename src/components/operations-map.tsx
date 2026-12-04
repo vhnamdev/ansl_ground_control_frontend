@@ -1,4 +1,6 @@
 "use client";
+// Operations map (MapLibre): robot markers, planned routes, driven paths,
+// waypoint pins, layers, full-screen mode with cards and camera.
 import { useFleet, useBackend, usePermission } from "@/lib/backend/store";
 import { useI18n } from "@/lib/i18n";
 import { useEffect, useRef, useState } from "react";
@@ -13,9 +15,10 @@ import {
   Map as MapIcon,
   MousePointer2,
   LocateFixed,
-  Video,
 } from "lucide-react";
-import { BackendCamera } from "./backend/camera";
+import { appendConfiguredWaypoint } from "@/lib/backend/planning-preferences";
+import { MapWorkspacePanels } from "./map-workspace-panels";
+import { IndoorTiles } from "./indoor-tiles";
 import {
   geographicStyle,
   hasMapPosition,
@@ -34,11 +37,13 @@ import { CENTER } from "@/lib/fleet";
 import { useGcs } from "@/lib/store";
 import { MissionRunState } from "@/gen/orgcs/urp/v1/mission_pb";
 import { MissionItemKind } from "@/gen/orgcs/urp/v1/identity_pb";
-import { MapRobotCards } from "./backend/map-robot-cards";
-import { IdCard } from "lucide-react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { VehicleIcon } from "./ui";
 import type { VehicleType } from "@/lib/fleet";
+import { useTeam } from "@/lib/team-store";
+import { addPin } from "@/lib/backend/team-actions";
+import { pointTarget } from "@/lib/team-explain";
+import { TeamExplain } from "./backend/team-explain";
 
 type Pin = {
   pos: [number, number];
@@ -55,15 +60,21 @@ function vehicleIconMarkup(type: VehicleType) {
     <VehicleIcon type={type} size={14} />,
   ));
 }
+
 export default function OperationsMap({
   planning = false,
-  expanded = false,
+  fullscreen = false,
+  workspace = false,
+  team = false,
 }: {
+  team?: boolean;
   planning?: boolean;
-  /** Full-window map: robot cards on the map (the fleet column is hidden). */
-  expanded?: boolean;
+  workspace?: boolean;
+  /** Hiding the chrome changes the canvas size, so resize MapLibre. */
+  fullscreen?: boolean;
 }) {
   const tr = useI18n();
+  const mapContainer = useRef<HTMLDivElement>(null);
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<LibreMap | null>(null);
   const markers = useRef<Record<string, maplibregl.Marker>>({});
@@ -80,6 +91,7 @@ export default function OperationsMap({
   const selectedId = useGcs((s) => s.selectedId);
   const tick = useGcs((s) => s.tick);
   const waypoints = useGcs((s) => s.waypoints);
+  const missionDrafts = useGcs((s) => s.missionDrafts);
   const layer = useGcs((s) => s.mapLayer);
   const setMapLayer = useGcs((s) => s.setMapLayer);
   const [adding, setAdding] = useState(false);
@@ -92,15 +104,6 @@ export default function OperationsMap({
   const goalMarkers = useRef<Record<string, maplibregl.Marker>>({});
   const pinMarkers = useRef<Record<string, maplibregl.Marker>>({});
   const fetchingPlans = useRef(new Set<string>());
-  const [showCards, setShowCards] = useState(true);
-  const [showCamera, setShowCamera] = useState(true);
-  // Full-screen map: the selected robot's camera sits in a corner.
-  const cameraRobot = useBackend((s) =>
-    selectedId && s.registry[selectedId]?.capabilities?.cameras.length
-      ? selectedId
-      : "",
-  );
-  const cameraOnMap = backendMode && expanded && !planning && !!cameraRobot;
   const fitted = useRef(false);
   const tracking = useMapTracking({
     map,
@@ -129,7 +132,7 @@ export default function OperationsMap({
         pitch: 0,
         bearing: backendMode ? 0 : -12,
         attributionControl: false,
-        maxZoom: 19,
+        maxZoom: 21,
         minZoom: 0,
       });
     } catch {
@@ -137,11 +140,27 @@ export default function OperationsMap({
       return () => clearTimeout(timer);
     }
     map.current = instance;
+    // MapLibre tracks mouse moves on the document, but its mouse-pan handler
+    // ends on the canvas container's mouseup. A release over a sibling panel
+    // otherwise leaves the drag active (and never emits moveend). Capture only
+    // gestures starting on the canvas; panel controls and waypoint markers keep
+    // their own pointer/focus handling. The browser releases capture on pointerup.
+    const canvas = instance.getCanvas();
+    const captureMouseDrag = (event: PointerEvent) => {
+      if (event.pointerType === "mouse")
+        canvas.setPointerCapture(event.pointerId);
+    };
+    canvas.addEventListener("pointerdown", captureMouseDrag);
     if (backendMode)
       instance.addControl(
-        new maplibregl.AttributionControl({ compact: false }),
+        new maplibregl.AttributionControl({ compact: true }),
         "bottom-right",
       );
+    const collapseAttribution = () =>
+      container.current
+        ?.querySelector(".maplibregl-ctrl-attrib")
+        ?.classList.remove("maplibregl-compact-show");
+    collapseAttribution();
     instance.on("error", () => {
       if (backendMode) setBasemapError(true);
     });
@@ -158,6 +177,7 @@ export default function OperationsMap({
       "bottom-right",
     );
     instance.on("load", () => {
+      collapseAttribution();
       instance.addSource("route", {
         type: "geojson",
         data: { type: "FeatureCollection", features: [] },
@@ -167,7 +187,7 @@ export default function OperationsMap({
         type: "line",
         source: "route",
         paint: {
-          "line-color": "#b5ed75",
+          "line-color": ["coalesce", ["get", "color"], "#b5ed75"],
           "line-width": 9,
           "line-opacity": 0.08,
         },
@@ -177,7 +197,7 @@ export default function OperationsMap({
         type: "line",
         source: "route",
         paint: {
-          "line-color": "#b5ed75",
+          "line-color": ["coalesce", ["get", "color"], "#b5ed75"],
           "line-width": 2.5,
           "line-dasharray": [3, 2],
         },
@@ -259,6 +279,7 @@ export default function OperationsMap({
     observer.observe(container.current);
     return () => {
       observer.disconnect();
+      canvas.removeEventListener("pointerdown", captureMouseDrag);
       instance.remove();
       map.current = null;
       markers.current = {};
@@ -266,6 +287,10 @@ export default function OperationsMap({
     // Data source is immutable for this mounted map; parent remounts on mode switch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => map.current?.resize());
+    return () => cancelAnimationFrame(frame);
+  }, [fullscreen]);
   // Mission versions robots report running: fetched once per version.
   useEffect(() => {
     if (!backendMode || !api) return;
@@ -311,7 +336,39 @@ export default function OperationsMap({
       const plan = m?.missionId
         ? missionPlans[`${m.missionId}@${m.version}`]?.mission
         : undefined;
-      if (!m || !plan) continue;
+      if (!m || !plan) {
+        const draft =
+          r.id === selectedId
+            ? waypoints
+            : (missionDrafts[r.id]?.waypoints ?? []);
+        if (!planning && draft.length) {
+          if (draft.length >= 2)
+            planF.push({
+              type: "Feature",
+              properties: { color, robotId: r.id, draft: true },
+              geometry: {
+                type: "LineString",
+                coordinates: draft.map((point) => [point.lng, point.lat]),
+              },
+            });
+          draft.forEach((point, index) => {
+            pins[`${r.id}:draft:${point.id}`] = {
+              pos: [point.lng, point.lat],
+              color,
+              robot: r.id,
+              text: String(index + 1),
+              state: "next",
+            };
+          });
+        }
+        continue;
+      }
+      const ended =
+        m.state === MissionRunState.COMPLETED ||
+        m.state === MissionRunState.ABORTED ||
+        m.state === MissionRunState.FAILED;
+      if (!planning && ended && snapshots[r.id]?.state?.mode?.armed === false)
+        continue;
       const home = homes[r.id];
       const positions = plan.items.map((it) =>
         it.kind === MissionItemKind.RETURN_HOME
@@ -355,7 +412,11 @@ export default function OperationsMap({
           properties: { color },
           geometry: { type: "LineString", coordinates: pts },
         });
-      const running = active;
+      const showGoal =
+        active ||
+        (!planning &&
+          (m.state === MissionRunState.UPLOADED ||
+            m.state === MissionRunState.IDLE));
       const item = plan.items[m.currentIndex];
       const goal =
         item?.kind === MissionItemKind.RETURN_HOME
@@ -366,7 +427,7 @@ export default function OperationsMap({
                 number,
               ])
             : undefined;
-      if (!running || !goal) continue;
+      if (!showGoal || !goal) continue;
       goals[r.id] = { pos: goal, color };
       if (hasMapPosition(r, true))
         lineF.push({
@@ -460,7 +521,20 @@ export default function OperationsMap({
         mk.remove();
         delete pinMarkers.current[key];
       }
-  }, [ready, backendMode, robots, trails, homes, snapshots, missionPlans, tr]);
+  }, [
+    ready,
+    backendMode,
+    robots,
+    trails,
+    homes,
+    snapshots,
+    missionPlans,
+    missionDrafts,
+    selectedId,
+    waypoints,
+    planning,
+    tr,
+  ]);
   // Selected robot has no GPS fix (e.g. indoors): show every robot that has
   // one instead of an empty world map at 0,0. Once per mounted map.
   useEffect(() => {
@@ -539,7 +613,7 @@ export default function OperationsMap({
       const speed = element.querySelector<HTMLElement>(".marker-speed")!;
       const alt = snapshotAlt(robot.id);
       speed.textContent =
-        `${robot.speed.toFixed(1)} m/s` +
+        (robot.speed === undefined ? "—" : `${robot.speed.toFixed(1)} m/s`) +
         (robot.type === "UAV" && alt !== undefined
           ? ` · ${alt.toFixed(0)} m`
           : "");
@@ -555,6 +629,8 @@ export default function OperationsMap({
     if (!ready || !map.current) return;
     const instance = map.current;
     const source = instance.getSource("route") as GeoJSONSource;
+    const selectedColor =
+      robots.find((robot) => robot.id === selectedId)?.color ?? "#b5ed75";
     const updateRoute = (points: typeof waypoints) =>
       source.setData({
         type: "FeatureCollection",
@@ -563,7 +639,7 @@ export default function OperationsMap({
             ? [
                 {
                   type: "Feature",
-                  properties: {},
+                  properties: { color: selectedColor, robotId: selectedId },
                   geometry: {
                     type: "LineString",
                     coordinates: points.map((p) => [p.lng, p.lat]),
@@ -577,6 +653,8 @@ export default function OperationsMap({
       (p, i) => {
         const el = document.createElement("span");
         el.className = "waypoint-marker";
+        el.dataset.robot = selectedId;
+        el.style.setProperty("--marker", selectedColor);
         el.textContent = String(i + 1);
         el.classList.toggle("draggable", planning && editable);
         el.classList.toggle(
@@ -663,7 +741,17 @@ export default function OperationsMap({
       },
     );
     return () => waypointMarkers.forEach((m) => m.remove());
-  }, [waypoints, ready, planning, tr, backendMode, editable, validationIssues]);
+  }, [
+    waypoints,
+    ready,
+    planning,
+    tr,
+    backendMode,
+    editable,
+    validationIssues,
+    robots,
+    selectedId,
+  ]);
   const basemap = basemapOf(layer);
   useEffect(() => {
     if (!ready || !map.current || !backendMode) return;
@@ -695,7 +783,9 @@ export default function OperationsMap({
   useEffect(() => {
     if (!ready || backendMode) return;
     robots
-      .filter((r) => r.status === "online" && r.speed > 0)
+      .filter(
+        (r) => r.status === "online" && r.speed !== undefined && r.speed > 0,
+      )
       .forEach((r, i) => {
         const t = tick * 0.025;
         markers.current[r.id]?.setLngLat([
@@ -712,6 +802,10 @@ export default function OperationsMap({
       if (!planning || !adding || !editable) return;
       const state = useGcs.getState();
       if (state.waypoints.length >= 100) return;
+      if (backendMode) {
+        appendConfiguredWaypoint(state.selectedId, e.lngLat.lng, e.lngLat.lat);
+        return;
+      }
       state.setWaypoints([
         ...state.waypoints,
         {
@@ -726,7 +820,242 @@ export default function OperationsMap({
     return () => {
       instance.off("click", handler);
     };
-  }, [planning, adding, ready, editable]);
+  }, [planning, adding, ready, editable, backendMode]);
+  // Team page: search-area polygon, vertex clicks and detection markers.
+  const teamArea = useTeam((s) => s.area);
+  const teamDrawing = useTeam((s) => s.drawing);
+  const teamDetections = useTeam((s) => s.detections);
+  const detectionMarkers = useRef<Record<string, maplibregl.Marker>>({});
+  useEffect(() => {
+    if (!ready || !map.current || !team) return;
+    const instance = map.current;
+    instance.getCanvas().style.cursor = teamDrawing ? "crosshair" : "";
+    const handler = (e: maplibregl.MapMouseEvent) => {
+      const t = useTeam.getState();
+      if (t.drawing && !t.started)
+        t.patch({ area: [...t.area, [e.lngLat.lat, e.lngLat.lng]] });
+      else if (!t.drawing && t.mode === "known")
+        addPin(e.lngLat.lat, e.lngLat.lng).catch(() => undefined);
+    };
+    instance.on("click", handler);
+    return () => {
+      instance.off("click", handler);
+    };
+  }, [ready, team, teamDrawing]);
+  useEffect(() => {
+    if (!ready || !map.current || !team) return;
+    const instance = map.current;
+    const ring = teamArea.map(([lat, lon]) => [lon, lat]);
+    const data: GeoJSON.FeatureCollection = {
+      type: "FeatureCollection",
+      features: ring.length
+        ? [
+            {
+              type: "Feature",
+              properties: {},
+              geometry:
+                ring.length > 2
+                  ? { type: "Polygon", coordinates: [[...ring, ring[0]]] }
+                  : { type: "LineString", coordinates: ring },
+            },
+          ]
+        : [],
+    };
+    const source = instance.getSource("team-area") as GeoJSONSource | undefined;
+    if (source) source.setData(data);
+    else if (instance.isStyleLoaded()) {
+      instance.addSource("team-area", { type: "geojson", data });
+      instance.addLayer({
+        id: "team-area-fill",
+        type: "fill",
+        source: "team-area",
+        filter: ["==", "$type", "Polygon"],
+        paint: { "fill-color": "#f5a524", "fill-opacity": 0.2 },
+      });
+      instance.addLayer({
+        id: "team-area-line",
+        type: "line",
+        source: "team-area",
+        paint: { "line-color": "#f5a524", "line-width": 2 },
+      });
+    }
+  }, [ready, team, teamArea]);
+  const targetProposals = useTeam((s) => s.proposals);
+  useEffect(() => {
+    if (!ready || !map.current || !team) return;
+    const refs = detectionMarkers.current;
+    // Detections and pins, plus the "point:lat,lon" targets of go_to cards.
+    const marks = [
+      ...teamDetections.map((d) => ({ ...d, target: false })),
+      ...targetProposals.flatMap((p) => {
+        const at = pointTarget(p.args.target);
+        return at
+          ? [
+              {
+                id: `target:${at}`,
+                lat: at[0],
+                lon: at[1],
+                label: "target",
+                target: true,
+              },
+            ]
+          : [];
+      }),
+    ];
+    for (const d of marks) {
+      if (refs[d.id]) continue;
+      const el = document.createElement("span");
+      el.className = d.target ? "team-detection team-target" : "team-detection";
+      el.title = d.label;
+      el.textContent = d.target ? "◎" : d.id.startsWith("pin-") ? "P" : "!";
+      refs[d.id] = new maplibregl.Marker({ element: el })
+        .setLngLat([d.lon, d.lat])
+        .addTo(map.current);
+    }
+    for (const [id, mk] of Object.entries(refs))
+      if (!marks.some((d) => d.id === id)) {
+        mk.remove();
+        delete refs[id];
+      }
+  }, [ready, team, teamDetections, targetProposals]);
+  // Team page: the map agent's grid (UAV-seen ground, obstacles) and A* routes of go_to cards.
+  const teamMap = useTeam((s) => s.map);
+  // Explore: the operator starts from a blank map; only what the team's sensors
+  // report (UAV-seen ground, obstacles, detections) gets drawn on it.
+  const teamBlank = useTeam(
+    (s) => team && backendMode && s.started && s.mode === "explore",
+  );
+  useEffect(() => {
+    if (!ready || !map.current) return;
+    const instance = map.current;
+    container.current?.classList.toggle("team-blank", teamBlank);
+    if (
+      !instance.getLayer(GEOGRAPHIC_LAYER) ||
+      !instance.getLayer(SATELLITE_LAYER_ID)
+    )
+      return;
+    if (teamBlank) {
+      instance.setLayoutProperty(GEOGRAPHIC_LAYER, "visibility", "none");
+      instance.setLayoutProperty(SATELLITE_LAYER_ID, "visibility", "none");
+    } else setBasemap(instance, basemapOf(useGcs.getState().mapLayer));
+  }, [ready, teamBlank]);
+  const teamProposals = useTeam((s) => s.proposals);
+  useEffect(() => {
+    if (!ready || !map.current || !team || !teamMap?.rows) return;
+    const instance = map.current;
+    if (!instance.isStyleLoaded()) return;
+    const { rows, cols, cells } = teamMap;
+    const canvas = document.createElement("canvas");
+    canvas.width = cols;
+    canvas.height = rows;
+    const ctx = canvas.getContext("2d");
+    if (!ctx || cells.length !== rows * cols) return;
+    const img = ctx.createImageData(cols, rows);
+    // 0 unknown (clear), 1 seen free, 2 blocked; row 0 is the south edge.
+    const rgba = [
+      [0, 0, 0, 0],
+      [56, 189, 248, 110],
+      [239, 68, 68, 150],
+    ];
+    for (let i = 0; i < rows; i++)
+      for (let j = 0; j < cols; j++) {
+        const c = rgba[cells[i * cols + j]] ?? rgba[0];
+        img.data.set(c, ((rows - 1 - i) * cols + j) * 4);
+      }
+    ctx.putImageData(img, 0, 0);
+    const { north: n, south: s, east: e, west: w } = teamMap;
+    const coordinates: [
+      [number, number],
+      [number, number],
+      [number, number],
+      [number, number],
+    ] = [
+      [w, n],
+      [e, n],
+      [e, s],
+      [w, s],
+    ];
+    const url = canvas.toDataURL();
+    const grid = instance.getSource("team-grid") as
+      maplibregl.ImageSource | undefined;
+    if (grid) grid.updateImage({ url, coordinates });
+    else {
+      instance.addSource("team-grid", { type: "image", url, coordinates });
+      instance.addLayer({
+        id: "team-grid",
+        type: "raster",
+        source: "team-grid",
+        paint: { "raster-resampling": "nearest", "raster-fade-duration": 0 },
+      });
+    }
+    const obstacles: GeoJSON.FeatureCollection = {
+      type: "FeatureCollection",
+      features: teamMap.obstacles.map((o) => {
+        const ring = o.points.map((p) => [p.lon, p.lat]);
+        return {
+          type: "Feature",
+          properties: { id: o.id },
+          geometry: { type: "Polygon", coordinates: [[...ring, ring[0]]] },
+        };
+      }),
+    };
+    const src = instance.getSource("team-obstacles") as
+      GeoJSONSource | undefined;
+    if (src) src.setData(obstacles);
+    else {
+      instance.addSource("team-obstacles", {
+        type: "geojson",
+        data: obstacles,
+      });
+      instance.addLayer({
+        id: "team-obstacles-line",
+        type: "line",
+        source: "team-obstacles",
+        paint: { "line-color": "#ef4444", "line-width": 2 },
+      });
+    }
+  }, [ready, team, teamMap]);
+  useEffect(() => {
+    if (!ready || !map.current || !team) return;
+    const instance = map.current;
+    const data: GeoJSON.FeatureCollection = {
+      type: "FeatureCollection",
+      features: teamProposals
+        .filter((p) => (p.route?.length ?? 0) > 1 && p.state !== "error")
+        .map((p) => ({
+          type: "Feature",
+          properties: { sent: p.state !== "pending" },
+          geometry: {
+            type: "LineString",
+            coordinates: p.route!.map(([lat, lon]) => [lon, lat]),
+          },
+        })),
+    };
+    const source = instance.getSource("team-routes") as
+      GeoJSONSource | undefined;
+    if (source) source.setData(data);
+    else if (instance.isStyleLoaded()) {
+      instance.addSource("team-routes", { type: "geojson", data });
+      instance.addLayer({
+        id: "team-routes-pending",
+        type: "line",
+        source: "team-routes",
+        filter: ["==", ["get", "sent"], false],
+        paint: {
+          "line-color": "#a855f7",
+          "line-width": 3,
+          "line-dasharray": [2, 1.5],
+        },
+      });
+      instance.addLayer({
+        id: "team-routes-sent",
+        type: "line",
+        source: "team-routes",
+        filter: ["==", ["get", "sent"], true],
+        paint: { "line-color": "#22c55e", "line-width": 3 },
+      });
+    }
+  }, [ready, team, teamProposals]);
   useEffect(() => {
     if (!ready || !map.current) return;
     const light = theme === "light";
@@ -783,8 +1112,14 @@ export default function OperationsMap({
       );
     }
   }, [layer, ready, theme, backendMode]);
+  // The indoor tile grid covers the map; MapLibre stays mounted so switching back is instant.
+  const indoor =
+    useGcs((s) => s.mapType) === "indoor" && backendMode && workspace;
   return (
-    <div className={`map-shell ${backendMode ? "geographic-map" : ""}`}>
+    <div
+      ref={mapContainer}
+      className={`map-shell ${backendMode ? "geographic-map" : ""} ${indoor ? "indoor-active" : ""}`}
+    >
       <div
         ref={container}
         className="map-canvas"
@@ -795,7 +1130,8 @@ export default function OperationsMap({
             : "Interactive simulated campus map",
         )}
       />
-      {error && (
+      {indoor && <IndoorTiles />}
+      {error && !indoor && (
         <div className="map-error">
           <MapIcon />
           <strong>{tr("Map needs WebGL")}</strong>
@@ -853,19 +1189,14 @@ export default function OperationsMap({
           </span>
         </div>
       )}
-      {cameraOnMap && showCamera && (
-        <div className="map-camera-overlay">
-          <BackendCamera key={cameraRobot} robotId={cameraRobot} />
-        </div>
-      )}
-      {backendMode && expanded && showCards && !planning && (
-        <MapRobotCards
-          robots={robots}
+      {workspace && (
+        <MapWorkspacePanels
+          mapContainer={mapContainer}
           onFocus={(id) => {
             useGcs.getState().selectRobot(id);
-            const r = robots.find((x) => x.id === id);
-            if (r && hasMapPosition(r, true))
-              map.current?.jumpTo({ center: r.position });
+            const robot = robots.find((r) => r.id === id);
+            if (robot && hasMapPosition(robot, backendMode))
+              map.current?.jumpTo({ center: robot.position });
           }}
         />
       )}
@@ -911,28 +1242,6 @@ export default function OperationsMap({
           <Navigation size={16} />
         </button>
         <span />
-        {backendMode && expanded && !planning && (
-          <button
-            title={tr("Robot cards")}
-            aria-label={tr("Robot cards")}
-            aria-pressed={showCards}
-            className={showCards ? "active" : ""}
-            onClick={() => setShowCards(!showCards)}
-          >
-            <IdCard size={17} />
-          </button>
-        )}
-        {cameraOnMap && (
-          <button
-            title={tr("Camera on map")}
-            aria-label={tr("Camera on map")}
-            aria-pressed={showCamera}
-            className={showCamera ? "active" : ""}
-            onClick={() => setShowCamera(!showCamera)}
-          >
-            <Video size={17} />
-          </button>
-        )}
         <button
           title={tr("Map layers")}
           aria-label={tr("Map layers")}
@@ -1017,6 +1326,7 @@ export default function OperationsMap({
           <Navigation size={12} />
         </span>
       </div>
+      {team && backendMode && <TeamExplain />}
       <div className="map-bottom">
         <span className="mono" data-testid="map-center">
           {tracking.center

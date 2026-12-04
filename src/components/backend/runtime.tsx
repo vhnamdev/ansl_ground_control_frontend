@@ -1,4 +1,5 @@
 "use client";
+// Keeps the app in sync with the backend: streams, registry and session lifecycle.
 import { useEffect } from "react";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { useGcs } from "@/lib/store";
@@ -8,14 +9,42 @@ import {
   putSnapshot,
   rebuild,
   loadHistory,
+  loadGcsConfiguration,
 } from "@/lib/backend/store";
 import { watchForever } from "@/lib/backend/stream";
-import { openTeleop, closeTeleop } from "@/lib/backend/teleop";
-import { apiError } from "@/lib/backend/api";
-import { Freshness } from "@/gen/orgcs/api/v1/telemetry_service_pb";
+import { openTeleop, closeTeleop, teleopSafe } from "@/lib/backend/teleop";
+import { apiError, type BackendApi } from "@/lib/backend/api";
+import { reconcileFleetMission } from "@/lib/backend/fleet-mission-session";
+import { gcsPreferences } from "@/lib/gcs-preferences";
+import {
+  Freshness,
+  type WatchTelemetryResponse,
+} from "@/gen/orgcs/api/v1/telemetry_service_pb";
 export function BackendRuntime() {
   const api = useBackend((s) => s.api);
   const selectedId = useGcs((s) => s.selectedId);
+  const selectedRobot = useBackend((s) => s.registry[selectedId]);
+  const configuration = useBackend((s) => s.gcsConfigurations[selectedId]);
+  const { rate, minutes } = gcsPreferences(selectedRobot, configuration);
+  // Every robot, independent of selection, so selecting one never reopens the stream.
+  const robotIds = useBackend((s) => Object.keys(s.registry).sort().join(","));
+  useEffect(() => {
+    if (!api || !selectedId) return;
+    const controller = new AbortController();
+    void loadGcsConfiguration(api, selectedId, controller.signal).catch(
+      () => {},
+    );
+    return () => controller.abort();
+  }, [api, selectedId]);
+  useEffect(() => {
+    if (!api || !selectedId) return;
+    const controller = new AbortController();
+    void loadHistory(api, selectedId, minutes, controller.signal).catch(
+      () => {},
+    );
+    return () => controller.abort();
+  }, [api, selectedId, minutes]);
+
   useEffect(() => {
     if (!api) return;
     const controller = new AbortController();
@@ -36,6 +65,11 @@ export function BackendRuntime() {
         if (message.event.case === "removedRobotId") {
           const id = message.event.value;
           useBackend.setState((state) => ({
+            gcsConfigurations: Object.fromEntries(
+              Object.entries(state.gcsConfigurations).filter(
+                ([key]) => key !== id,
+              ),
+            ),
             registry: Object.fromEntries(
               Object.entries(state.registry).filter(([key]) => key !== id),
             ),
@@ -46,59 +80,17 @@ export function BackendRuntime() {
       signal,
       status("fleet"),
       async () => {
+        const { principal } = await api.identity.getMe({}, { signal });
+        if (principal && !signal.aborted)
+          useBackend.setState({ principal, sessionExpired: false });
         const result = await api.fleet.listRobots({}, { signal });
+        if (signal.aborted) return;
         useBackend.setState({
           registry: Object.fromEntries(
             result.robots.map((r) => [r.robotId, r]),
           ),
         });
         rebuild();
-      },
-    );
-    void watchForever(
-      (s) =>
-        api.telemetry.watchTelemetry(
-          { robotIds: [], maxRateHz: 2, includeHealth: true },
-          { signal: s },
-        ),
-      (message) => {
-        if (message.update.case === "state") putSnapshot(message.update.value);
-        if (message.update.case === "health") {
-          const health = message.update.value;
-          useBackend.setState((s) => ({
-            health: { ...s.health, [health.robotId]: health },
-          }));
-        }
-        if (message.update.case === "freshness") {
-          const f = message.update.value;
-          useBackend.setState((s) => ({
-            snapshots: s.snapshots[f.robotId]
-              ? {
-                  ...s.snapshots,
-                  [f.robotId]: {
-                    ...s.snapshots[f.robotId],
-                    freshness: f.freshness,
-                  },
-                }
-              : s.snapshots,
-          }));
-          rebuild();
-        }
-      },
-      signal,
-      (connected, error) => {
-        status("telemetry")(connected, error);
-        if (!connected) {
-          useBackend.setState((s) => ({
-            snapshots: Object.fromEntries(
-              Object.entries(s.snapshots).map(([id, value]) => [
-                id,
-                { ...value, freshness: Freshness.STALE },
-              ]),
-            ),
-          }));
-          rebuild();
-        }
       },
     );
     if (useBackend.getState().principal?.permissions.includes("alert.view"))
@@ -162,8 +154,16 @@ export function BackendRuntime() {
     const { signal } = controller;
     useBackend.setState({ lease: undefined, commands: [] });
     const teleop = openTeleop(api.control, selectedId);
+    const retained = useBackend.getState().fleetLeases[selectedId];
+    if (retained) useBackend.setState({ lease: retained });
     const unsubscribe = useBackend.subscribe((s, prev) => {
-      if (s.lease !== prev.lease) teleop.reconcile(s.lease);
+      if (s.lease !== prev.lease) {
+        if (s.lease && s.fleetLeases[selectedId]?.leaseId === s.lease.leaseId)
+          teleop.adopt(s.lease);
+        else teleop.reconcile(s.lease);
+      }
+      if (teleop.inputSource !== "none" && !teleopSafe(selectedId))
+        teleop.interrupt();
     });
     // Seed lease holder, command history and position trail; the streams
     // below only carry changes from now on.
@@ -188,19 +188,6 @@ export function BackendRuntime() {
         });
       })
       .catch(() => {});
-    void loadHistory(api, selectedId, 15, signal).catch(() => {});
-    void watchForever(
-      (s) =>
-        api.telemetry.watchTelemetry(
-          { robotIds: [selectedId], maxRateHz: 10, includeHealth: false },
-          { signal: s },
-        ),
-      (message) => {
-        if (message.update.case === "state") putSnapshot(message.update.value);
-      },
-      controller.signal,
-      () => {},
-    );
     void watchForever(
       (s) => api.control.watchControl({ robotId: selectedId }, { signal: s }),
       (message) => {
@@ -236,5 +223,91 @@ export function BackendRuntime() {
       closeTeleop(teleop);
     };
   }, [api, selectedId]);
+
+  // One telemetry stream for every robot: browsers allow only 6 HTTP/1.1
+  // connections per host, and each extra stream can starve unary calls
+  // (camera sessions, commands). Viewer preferences only change the rate.
+  useEffect(() => {
+    const ids = robotIds ? robotIds.split(",") : [];
+    if (!api || !ids.length) return;
+    const controller = new AbortController();
+    useBackend.setState((s) => ({
+      connected: { ...s.connected, telemetry: false },
+    }));
+    subscribeTelemetry(api, ids, rate, controller.signal, true);
+    return () => controller.abort();
+  }, [api, robotIds, rate]);
+
   return null;
+}
+
+function subscribeTelemetry(
+  api: BackendApi,
+  ids: string[],
+  hz: number,
+  signal: AbortSignal,
+  reportConnection: boolean,
+) {
+  const receive = (message: WatchTelemetryResponse) => {
+    if (!message.update.value || !ids.includes(message.update.value.robotId))
+      return;
+    if (message.update.case === "state") {
+      putSnapshot(message.update.value);
+      reconcileFleetMission(message.update.value.robotId);
+    }
+    if (message.update.case === "health") {
+      const health = message.update.value;
+      useBackend.setState((s) => ({
+        health: { ...s.health, [health.robotId]: health },
+      }));
+    }
+    if (message.update.case === "freshness") {
+      const f = message.update.value;
+      useBackend.setState((s) => ({
+        snapshots: s.snapshots[f.robotId]
+          ? {
+              ...s.snapshots,
+              [f.robotId]: {
+                ...s.snapshots[f.robotId],
+                freshness: f.freshness,
+              },
+            }
+          : s.snapshots,
+      }));
+      rebuild();
+    }
+  };
+  const run = () =>
+    void watchForever(
+      (signal) =>
+        api.telemetry.watchTelemetry(
+          { robotIds: ids, maxRateHz: hz, includeHealth: true },
+          { signal },
+        ),
+      receive,
+      signal,
+      (connected, error) => {
+        if (signal.aborted) return;
+        if (reportConnection)
+          useBackend.setState((s) => ({
+            connected: { ...s.connected, telemetry: connected },
+            ...(error ? { error: apiError(error) } : {}),
+          }));
+        if (!connected) {
+          useBackend.setState((s) => ({
+            snapshots: Object.fromEntries(
+              Object.entries(s.snapshots).map(([id, value]) => [
+                id,
+                ids.includes(id)
+                  ? { ...value, freshness: Freshness.STALE }
+                  : value,
+              ]),
+            ),
+          }));
+          rebuild();
+        }
+      },
+    );
+
+  run();
 }

@@ -1,4 +1,5 @@
 "use client";
+// Event list of the offline demo mode.
 import { useFleet } from "@/lib/backend/store";
 import { useI18n } from "@/lib/i18n";
 import { useState } from "react";

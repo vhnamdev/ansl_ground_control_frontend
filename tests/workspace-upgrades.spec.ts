@@ -162,9 +162,11 @@ test("register all vehicle types, connect/disconnect simulator and save an edge 
   await page
     .getByRole("button", { name: "Save configuration", exact: true })
     .click();
-  await expect(page.getByRole("status")).toContainText(
-    "Backend connection is not active",
-  );
+  await expect(
+    page.locator('.toast[data-toast-kind="info"]').filter({
+      hasText: "Backend connection is not active",
+    }),
+  ).toContainText("Backend connection is not active");
   await page.reload();
   await page.getByRole("button", { name: "Robots", exact: true }).click();
   await expect(page.locator("tbody tr")).toHaveCount(8);

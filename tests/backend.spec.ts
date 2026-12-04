@@ -13,6 +13,10 @@ test("backend viewer receives real streams, SIM and stale indicators; capability
     "mission.view",
   ]);
   await login(page);
+  await page
+    .getByRole("toolbar", { name: "Map overlays" })
+    .getByRole("button", { name: "Health", exact: true })
+    .click();
   await expect(
     page.getByRole("button", { name: "Acquire control" }),
   ).toHaveCount(0);
@@ -66,6 +70,10 @@ test("admin has network STOP without teleop; ACCEPTED differs from APPLIED; admi
     "alert.ack",
   ]);
   await login(page, "admin");
+  await page
+    .getByRole("toolbar", { name: "Map overlays" })
+    .getByRole("button", { name: "Health", exact: true })
+    .click();
   await expect(
     page.getByRole("button", { name: "Acquire control" }),
   ).toHaveCount(0);
@@ -108,6 +116,10 @@ test("a member registers a robot (becomes its owner) through an authenticated RP
     "control.stop",
   ]);
   await login(page, "member1");
+  await page
+    .getByRole("toolbar", { name: "Map overlays" })
+    .getByRole("button", { name: "Health", exact: true })
+    .click();
   await page.getByRole("button", { name: "Robots", exact: true }).click();
   await page
     .locator("main")
@@ -159,6 +171,10 @@ test("geographic basemap follows valid GPS, pauses on manual pan and resumes on 
     "mission.view",
   ]);
   await login(page);
+  await page
+    .getByRole("toolbar", { name: "Map overlays" })
+    .getByRole("button", { name: "Health", exact: true })
+    .click();
   await expect.poll(() => tiles.length).toBeGreaterThan(0);
   await expect(
     page.getByRole("link", { name: "OpenStreetMap", exact: true }),
@@ -222,6 +238,10 @@ test("tile failures keep GPS markers available and show a clear basemap warning"
     "mission.view",
   ]);
   await login(page);
+  await page
+    .getByRole("toolbar", { name: "Map overlays" })
+    .getByRole("button", { name: "Health", exact: true })
+    .click();
   await expect(
     page.getByText(
       "Basemap unavailable · check map server or internet connection",
@@ -257,6 +277,10 @@ test("satellite basemap: switching requests imagery tiles and shows the imagery 
     "mission.view",
   ]);
   await login(page);
+  await page
+    .getByRole("toolbar", { name: "Map overlays" })
+    .getByRole("button", { name: "Health", exact: true })
+    .click();
   await expect.poll(() => osm.length).toBeGreaterThan(0);
   expect(sat).toHaveLength(0);
   await page.getByRole("button", { name: "Map layers" }).click();

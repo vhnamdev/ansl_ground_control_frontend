@@ -1,4 +1,6 @@
 "use client";
+// Sign-in dialog: Keycloak or dev auth, advanced connection settings and
+// the "forgot password" request.
 import { useEffect, useState } from "react";
 import { Plug, LogIn, LogOut, Server } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
@@ -8,7 +10,7 @@ import {
   disconnectBackend,
   defaultApiUrl,
 } from "@/lib/backend/store";
-import { oidc } from "@/lib/backend/auth";
+import { oidc, oidcAccessToken } from "@/lib/backend/auth";
 import { createApi, apiError } from "@/lib/backend/api";
 import { Modal, Badge } from "../ui";
 export function BackendConnection() {
@@ -24,7 +26,7 @@ export function BackendConnection() {
   const [user, setUser] = useState("member1");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  // "Forgot password?": a request for an admin (spec §7.5, 2026-11-21).
+  // "Forgot password?": a request for an admin.
   const [forgot, setForgot] = useState(false);
   const [forgotUser, setForgotUser] = useState("");
   const [forgotState, setForgotState] = useState<
@@ -55,7 +57,7 @@ export function BackendConnection() {
           async () =>
             config.auth === "dev"
               ? `dev:${config.user}`
-              : (await oidc().getUser())?.access_token,
+              : await oidcAccessToken(),
           controller.signal,
         );
       } catch (e) {

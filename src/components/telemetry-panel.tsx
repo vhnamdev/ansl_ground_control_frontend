@@ -1,4 +1,5 @@
 "use client";
+// Telemetry panel of the offline demo mode.
 import { useI18n } from "@/lib/i18n";
 import { useState } from "react";
 import {
@@ -38,11 +39,12 @@ export function TelemetryPanel({
   const addEvent = useGcs((s) => s.addEvent);
   const live = robot.status === "online";
   const fresh = live && simulation;
-  const speed = live
-    ? holding
-      ? 0
-      : robot.speed + (robot.speed > 0 ? Math.sin(tick * 0.4) * 0.08 : 0)
-    : null;
+  const speed =
+    live && robot.speed !== undefined
+      ? holding
+        ? 0
+        : robot.speed + (robot.speed > 0 ? Math.sin(tick * 0.4) * 0.08 : 0)
+      : null;
   const heading = robot.heading + (live ? Math.sin(tick * 0.12) * 2 : 0);
   return (
     <aside className="telemetry-panel">

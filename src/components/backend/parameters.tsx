@@ -1,4 +1,5 @@
 "use client";
+// Vehicle tuning (speed, turn gain) changed before a run, only while disarmed.
 import { useState } from "react";
 import { SlidersHorizontal } from "lucide-react";
 import { Code, ConnectError } from "@connectrpc/connect";
@@ -10,14 +11,17 @@ import {
 } from "@/lib/backend/store";
 import { currentTeleop } from "@/lib/backend/teleop";
 import { apiError } from "@/lib/backend/api";
+import { supportsCommand, commandAllowedInMode } from "@/lib/robot-contract";
 import { CommandKind } from "@/gen/orgcs/urp/v1/identity_pb";
 import { CommandStatus } from "@/gen/orgcs/api/v1/control_service_pb";
 import type { ParameterValue } from "@/gen/orgcs/urp/v1/state_pb";
 import { useI18n } from "@/lib/i18n";
 import { Modal } from "../ui";
+import { toast } from "@/lib/toast";
 
 /** Shows a value without float noise (PX4 stores float32). */
 const fmt = (v: number) => String(Number(v.toFixed(3)));
+const NO_PARAMETERS: readonly ParameterValue[] = [];
 
 /**
  * Tuning parameters the robot lists (max speed, max yaw rate...), changed
@@ -30,9 +34,10 @@ export function VehicleParameters({ robotId }: { robotId: string }) {
   const raw = useBackend((s) => s.registry[robotId]);
   const principal = useBackend((s) => s.principal);
   const lease = useBackend((s) => s.lease);
-  const params = useBackend(
-    (s) => s.snapshots[robotId]?.state?.parameters ?? [],
+  const reportedParams = useBackend(
+    (s) => s.snapshots[robotId]?.state?.parameters,
   );
+  const params = reportedParams ?? NO_PARAMETERS;
   const armed = useBackend((s) => !!s.snapshots[robotId]?.state?.mode?.armed);
   const canCommand = usePermission("control.command");
   const [draft, setDraft] = useState<Record<string, string>>({});
@@ -43,9 +48,7 @@ export function VehicleParameters({ robotId }: { robotId: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
-  const supported = !!raw?.capabilities?.controls.some(
-    (c) => c.kind === CommandKind.SET_PARAMETER,
-  );
+  const supported = supportsCommand(raw, CommandKind.SET_PARAMETER);
   if (!supported || params.length === 0) return null;
   const canDrive = !!raw && canDriveRobot(raw, principal) && canCommand;
   const blocked = !canDrive
@@ -70,6 +73,15 @@ export function VehicleParameters({ robotId }: { robotId: string }) {
         if (!l) throw new Error("Could not take control of the robot.");
         useBackend.setState({ lease: l });
       }
+      const current = useBackend.getState();
+      if (
+        !commandAllowedInMode(
+          current.registry[robotId],
+          CommandKind.SET_PARAMETER,
+          current.snapshots[robotId]?.state?.mode?.mode ?? "",
+        )
+      )
+        throw new Error(tr("Robot capabilities or control authority changed."));
       const request = {
         robotId,
         leaseId: l.leaseId,
@@ -97,8 +109,18 @@ export function VehicleParameters({ robotId }: { robotId: string }) {
         return rest;
       });
       setDone(`${tr(p.label)} = ${fmt(value)} ${p.unit}`);
+      toast.success({
+        title: `${raw?.displayName || robotId} · ${tr("Parameter saved")}`,
+        detail: `${tr(p.label)} = ${fmt(value)} ${p.unit}`,
+      });
     } catch (e) {
-      setError(e instanceof ConnectError ? apiError(e) : (e as Error).message);
+      const message =
+        e instanceof ConnectError ? apiError(e) : (e as Error).message;
+      setError(message);
+      toast.error({
+        title: `${raw?.displayName || robotId} · ${tr("Parameter write rejected")}`,
+        detail: message,
+      });
     } finally {
       setBusy(false);
       setConfirm(null);

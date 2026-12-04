@@ -1,4 +1,5 @@
 "use client";
+// Robot owner and shares: share, transfer, robot key enrollment and revocation.
 import { useState } from "react";
 import {
   KeyRound,
@@ -12,11 +13,12 @@ import { apiError } from "@/lib/backend/api";
 import { AccessLevel } from "@/gen/orgcs/api/v1/fleet_service_pb";
 import { useI18n } from "@/lib/i18n";
 import { Badge, Modal } from "../ui";
+import { toast } from "@/lib/toast";
 
 type Dialog = "share" | "key" | "revokeKey" | "transfer" | null;
 
 /**
- * Who owns a robot and who it is shared with (spec §7.2). The owner shares
+ * Who owns a robot and who it is shared with. The owner shares
  * (VIEW, or DRIVE for members) and manages the robot's NATS key; an admin
  * may transfer it and revoke its key. Everything is enforced server-side.
  */
@@ -47,14 +49,24 @@ export function RobotOwnership({ robotId }: { robotId: string }) {
     setError("");
   }
   async function run(fn: () => Promise<{ robot?: typeof raw }>) {
+    const action = dialog;
     setBusy(true);
     setError("");
     try {
       const r = await fn();
       if (r.robot) putRobot(r.robot);
       setDialog(null);
+      toast.success(
+        action === "key"
+          ? "Enrollment key saved."
+          : action === "revokeKey"
+            ? "Enrollment key revoked."
+            : "Robot access updated.",
+      );
     } catch (e) {
-      setError(apiError(e));
+      const message = apiError(e);
+      setError(message);
+      toast.error({ title: "Could not update robot access.", detail: message });
     } finally {
       setBusy(false);
     }

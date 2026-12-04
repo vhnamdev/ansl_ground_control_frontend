@@ -1,3 +1,4 @@
+// Campus map style and places used by the offline demo mode.
 import type { Feature, FeatureCollection, Geometry } from "geojson";
 import type { StyleSpecification } from "maplibre-gl";
 import { CENTER } from "./fleet";

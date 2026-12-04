@@ -1,4 +1,5 @@
 "use client";
+// OIDC redirect target: finishes the Keycloak sign-in and returns to the app.
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { completeOidcCallback } from "@/lib/backend/auth";

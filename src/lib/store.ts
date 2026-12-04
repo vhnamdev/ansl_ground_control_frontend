@@ -1,3 +1,4 @@
+// UI state (zustand): selected robot, page, waypoints, map layer, preferences.
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import {
@@ -8,14 +9,27 @@ import {
   type Waypoint,
   type EventEntry,
 } from "./fleet";
+export type SupportedLanguage = "en" | "ko" | "vi";
+
 export type Section =
   | "overview"
   | "operations"
   | "missions"
+  | "team"
   | "robots"
   | "alerts"
   | "users"
-  | "settings";
+  | "settings"
+  | "replay";
+export type MissionDraftDefaults = {
+  speedMps: number;
+  acceptanceRadiusM: number;
+};
+export type MissionDraft = {
+  waypoints: Waypoint[];
+  defaults: MissionDraftDefaults | undefined;
+  name: string;
+};
 type Store = {
   robotDialog: string | null;
   openRobotDialog: (id?: string) => void;
@@ -24,10 +38,15 @@ type Store = {
   theme: "dark" | "light";
   /** The user picked the theme; until then it follows the OS setting. */
   themeChosen: boolean;
-  language: "en" | "ko";
+  language: SupportedLanguage;
   waypointHistory: Waypoint[][];
+  missionDefaults: MissionDraftDefaults | undefined;
+  missionDefaultsHistory: (MissionDraftDefaults | undefined)[];
+  /** Backend mission drafts are isolated by robot; mock mode keeps its shared demo. */
+  missionDrafts: Record<string, MissionDraft>;
+  isolateMissionDrafts: boolean;
   setTheme: (theme: "dark" | "light") => void;
-  setLanguage: (language: "en" | "ko") => void;
+  setLanguage: (language: SupportedLanguage) => void;
   addRobot: (robot: Robot) => string | null;
   updateRobot: (id: string, patch: Partial<Robot>) => void;
   undoWaypoints: () => void;
@@ -49,9 +68,10 @@ type Store = {
   };
   setSection: (s: Section) => void;
   selectRobot: (id: string) => void;
-  setWaypoints: (p: Waypoint[]) => void;
+  setWaypoints: (p: Waypoint[], defaults?: MissionDraftDefaults) => void;
   setMissionName: (name: string) => void;
   setMissionState: (s: Store["missionState"]) => void;
+  setMissionDraftIsolation: (isolated: boolean) => void;
   step: () => void;
   setSimulation: (v: boolean) => void;
   addEvent: (
@@ -61,6 +81,12 @@ type Store = {
   ) => void;
   acknowledge: (id: string) => void;
   setMapLayer: (v: Store["mapLayer"]) => void;
+  /** Show simulated robots (fleet list, map, team picker). Off: only real robots. */
+  /** Live operations map: outdoor (MapLibre) or indoor (SLAM tiles). */
+  mapType: "outdoor" | "indoor";
+  setMapType: (v: Store["mapType"]) => void;
+  showSimulated: boolean;
+  setShowSimulated: (v: boolean) => void;
   saveSettings: (s: Store["settings"]) => void;
 };
 export const useGcs = create<Store>()(
@@ -74,6 +100,10 @@ export const useGcs = create<Store>()(
       themeChosen: false,
       language: "en",
       waypointHistory: [],
+      missionDefaults: undefined,
+      missionDefaultsHistory: [],
+      missionDrafts: {},
+      isolateMissionDrafts: false,
       setTheme: (theme) => set({ theme, themeChosen: true }),
       setLanguage: (language) => set({ language }),
       addRobot: (robot) => {
@@ -95,6 +125,8 @@ export const useGcs = create<Store>()(
             ? {
                 waypoints: s.waypointHistory.at(-1)!,
                 waypointHistory: s.waypointHistory.slice(0, -1),
+                missionDefaults: s.missionDefaultsHistory.at(-1),
+                missionDefaultsHistory: s.missionDefaultsHistory.slice(0, -1),
                 missionState: "draft",
               }
             : {},
@@ -109,15 +141,47 @@ export const useGcs = create<Store>()(
       simulation: true,
       acknowledged: [],
       mapLayer: "terrain",
+      showSimulated: false,
+      mapType: "outdoor",
       settings: { workspace: "ANSL Research Lab", units: "metric", refresh: 1 },
       setSection: (section) => set({ section }),
-      selectRobot: (selectedId) => set({ selectedId }),
-      setWaypoints: (waypoints) =>
+      selectRobot: (selectedId) =>
+        set((s) => {
+          if (!s.isolateMissionDrafts || selectedId === s.selectedId)
+            return { selectedId };
+          const missionDrafts = {
+            ...s.missionDrafts,
+            [s.selectedId]: {
+              waypoints: s.waypoints,
+              defaults: s.missionDefaults,
+              name: s.missionName,
+            },
+          };
+          const next = missionDrafts[selectedId];
+          return {
+            selectedId,
+            missionDrafts,
+            waypoints: next?.waypoints ?? [],
+            missionDefaults: next?.defaults,
+            missionName: next?.name ?? "",
+            waypointHistory: [],
+            missionDefaultsHistory: [],
+            missionState: "draft",
+          };
+        }),
+      setWaypoints: (waypoints, defaults) =>
         set((s) =>
           ["running", "paused"].includes(s.missionState)
             ? {}
             : {
                 waypoints,
+                missionDefaults: waypoints.length
+                  ? (defaults ?? s.missionDefaults)
+                  : undefined,
+                missionDefaultsHistory: [
+                  ...s.missionDefaultsHistory.slice(-49),
+                  s.missionDefaults,
+                ],
                 waypointHistory: [...s.waypointHistory.slice(-49), s.waypoints],
                 missionState: "draft",
               },
@@ -125,6 +189,25 @@ export const useGcs = create<Store>()(
       setMissionName: (missionName) =>
         set({ missionName, missionState: "draft" }),
       setMissionState: (missionState) => set({ missionState }),
+      setMissionDraftIsolation: (isolateMissionDrafts) =>
+        set((s) => {
+          const draft = isolateMissionDrafts
+            ? s.missionDrafts[s.selectedId]
+            : undefined;
+          return {
+            isolateMissionDrafts,
+            ...(draft
+              ? {
+                  waypoints: draft.waypoints,
+                  missionDefaults: draft.defaults,
+                  missionName: draft.name,
+                  waypointHistory: [],
+                  missionDefaultsHistory: [],
+                  missionState: "draft" as const,
+                }
+              : {}),
+          };
+        }),
       step: () => set((s) => ({ tick: s.simulation ? s.tick + 1 : s.tick })),
       setSimulation: (simulation) => set({ simulation }),
       addEvent: (message, robot = "SYSTEM", severity = "info") =>
@@ -143,6 +226,8 @@ export const useGcs = create<Store>()(
       acknowledge: (id) =>
         set((s) => ({ acknowledged: [...s.acknowledged, id] })),
       setMapLayer: (mapLayer) => set({ mapLayer }),
+      setShowSimulated: (showSimulated) => set({ showSimulated }),
+      setMapType: (mapType) => set({ mapType }),
       saveSettings: (settings) => set({ settings }),
     }),
     {
@@ -161,11 +246,17 @@ export const useGcs = create<Store>()(
         ),
         theme: s.theme,
         themeChosen: s.themeChosen,
+        // Server preferences override this after login; this retained value is
+        // the offline/demo fallback.
         language: s.language,
         waypoints: s.waypoints,
+        missionDefaults: s.missionDefaults,
         missionName: s.missionName,
+        missionDrafts: s.missionDrafts,
         settings: s.settings,
         acknowledged: s.acknowledged,
+        showSimulated: s.showSimulated,
+        mapType: s.mapType,
       }),
     },
   ),

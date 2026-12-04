@@ -14,6 +14,10 @@ test("live workspace: map, selection, stale data, camera, pause and navigation",
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
+  await page
+    .getByRole("toolbar", { name: "Map overlays" })
+    .getByRole("button", { name: "Health", exact: true })
+    .click();
   await expect(
     page.getByRole("heading", { name: "Live operations" }),
   ).toBeVisible();
@@ -33,9 +37,11 @@ test("live workspace: map, selection, stale data, camera, pause and navigation",
   await page.getByRole("button", { name: "Select ATLAS", exact: true }).click();
   await page.getByRole("button", { name: "Open simulator controls" }).click();
   await page.getByRole("button", { name: "Confirm simulated HOLD" }).click();
-  await expect(page.getByRole("status")).toContainText(
-    "simulated HOLD acknowledged",
-  );
+  await expect(
+    page.locator('.toast[data-toast-kind="success"]').filter({
+      hasText: "simulated HOLD acknowledged",
+    }),
+  ).toContainText("simulated HOLD acknowledged");
   await page.getByRole("button", { name: "Pause", exact: true }).click();
   await expect(page.locator(".state-freshness")).toHaveText(
     "Simulation paused",
@@ -98,9 +104,11 @@ test("mission editor: validate, simulate, pause, edit, persistence and JSON expo
   await page
     .getByRole("button", { name: "Validate mission", exact: true })
     .click();
-  await expect(page.getByRole("status")).toContainText(
-    "Speed must be between 0 and 3",
-  );
+  await expect(
+    page.locator('.toast[data-toast-kind="error"]').filter({
+      hasText: "Speed must be between 0 and 3",
+    }),
+  ).toContainText("Speed must be between 0 and 3");
   await page.getByRole("spinbutton", { name: "Waypoint 1 speed" }).fill("1.2");
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export JSON", exact: true }).click();
@@ -131,23 +139,34 @@ test("mobile layout, fleet drawer, keyboard search, settings and screenshots", a
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByRole("textbox", { name: "Global search" }).fill("SCOUT");
   await page.getByRole("button", { name: "SCOUT ugv-002" }).click();
+  await page
+    .getByRole("toolbar", { name: "Map overlays" })
+    .getByRole("button", { name: "Health", exact: true })
+    .click();
   await expect(page.getByRole("heading", { name: "SCOUT UGV" })).toBeVisible();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByLabel("WORKSPACE NAME").fill("ANSL Test Lab");
   await page.getByRole("button", { name: "Save preferences" }).click();
-  await expect(page.getByRole("status")).toContainText("preferences saved");
+  await expect(
+    page.locator('.toast[data-toast-kind="success"]').filter({
+      hasText: "preferences saved",
+    }),
+  ).toContainText("preferences saved");
   await page.setViewportSize({ width: 390, height: 844 });
   await page
     .getByRole("button", { name: "Live operations", exact: true })
     .click();
-  await page.getByRole("button", { name: "Fleet", exact: true }).click();
-  await expect(page.getByText("ANSL Test Lab", { exact: true })).toBeVisible();
+  await page
+    .getByRole("toolbar", { name: "Map overlays" })
+    .getByRole("button", { name: "Robot list", exact: true })
+    .click();
   await page
     .getByRole("button", { name: "Select NEREUS", exact: true })
     .click();
   await page
-    .getByRole("button", { name: "Close fleet", exact: true })
-    .click({ position: { x: 300, y: 30 } });
+    .getByRole("toolbar", { name: "Map overlays" })
+    .getByRole("button", { name: "Health", exact: true })
+    .click();
   await expect(page.getByRole("heading", { name: "NEREUS USV" })).toBeVisible();
   expect(
     await page.evaluate(

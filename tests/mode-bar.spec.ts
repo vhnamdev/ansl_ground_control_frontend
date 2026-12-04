@@ -30,12 +30,20 @@ const lease = () => ({
   },
 });
 const leaseHandlers = {
-  AcquireLease: () => binary(AcquireLeaseResponseSchema, lease()),
-  RenewLease: () => binary(RenewLeaseResponseSchema, lease()),
+  AcquireLease: () =>
+    binary(AcquireLeaseResponseSchema, {
+      ...lease(),
+      serverTimeUnixNs: BigInt(Date.now()) * 1_000_000n,
+    }),
+  RenewLease: () =>
+    binary(RenewLeaseResponseSchema, {
+      ...lease(),
+      serverTimeUnixNs: BigInt(Date.now()) * 1_000_000n,
+    }),
   ReleaseLease: () => Buffer.alloc(0),
 };
 
-test("RC manual: the bar shows MANUAL with the channels; Mission and AI are disabled", async ({
+test("RC on does not lock web mode selection; Manual/Mission/AI are independent of RC", async ({
   page,
 }) => {
   await stubBackend(page, member, {
@@ -45,6 +53,8 @@ test("RC manual: the bar shows MANUAL with the channels; Mission and AI are disa
       present: true,
       stale: false,
       channelsUs: [1500, 1500, 1000, 1500, 1000, 1500, 1500, 1900],
+      linkState: 2,
+      linkStateFresh: true,
     },
     handlers: leaseHandlers,
   });
@@ -55,9 +65,12 @@ test("RC manual: the bar shows MANUAL with the channels; Mission and AI are disa
     "true",
   );
   await expect(bar).toContainText("RC");
-  await expect(bar).toContainText("RC manual mode is active");
-  await expect(bar.getByRole("button", { name: /Mission/ })).toBeDisabled();
-  await expect(bar.getByRole("button", { name: /AI/ })).toBeDisabled();
+  await page
+    .getByRole("button", { name: "Acquire control", exact: true })
+    .click();
+  await expect(bar.getByRole("button", { name: /Mission/ })).toBeEnabled();
+  await expect(bar.getByRole("button", { name: /AI/ })).toBeEnabled();
+  await expect(bar).not.toContainText("RC manual mode is active");
 });
 
 test("IDLE with an owned lease: choosing Mission sends a confirmed setOperatingMode with a request id", async ({
@@ -120,3 +133,39 @@ test("AI is chosen on the web like Mission: confirmed setOperatingMode AI", asyn
   );
   expect(c.confirmed).toBe(true);
 });
+
+for (const rcOn of [false, true]) {
+  test(`web selects Manual with RC ${rcOn ? "on" : "off"}`, async ({
+    page,
+  }) => {
+    const stub = await stubBackend(page, member, {
+      ownerSubject: "user-test",
+      operatingMode: OperatingMode.IDLE,
+      rc: {
+        present: rcOn,
+        stale: false,
+        channelsUs: [],
+        linkState: rcOn ? 2 : 1,
+        linkStateFresh: true,
+      },
+      handlers: leaseHandlers,
+    });
+    await login(page, "member1");
+    await page
+      .getByRole("button", { name: "Acquire control", exact: true })
+      .click();
+    const bar = page.locator(".mode-bar");
+    await expect(bar.getByRole("button", { name: /Manual/ })).toBeEnabled();
+    await bar.getByRole("button", { name: /Manual/ }).click();
+    await page
+      .getByRole("dialog", { name: "Switch to Manual mode", exact: true })
+      .getByRole("button", { name: "Switch", exact: true })
+      .click();
+    await expect.poll(() => stub.commands.length).toBe(1);
+    const c = stub.commands[0];
+    expect(c.command.case).toBe("setOperatingMode");
+    expect(c.command.case === "setOperatingMode" && c.command.value.mode).toBe(
+      OperatingMode.MANUAL,
+    );
+  });
+}

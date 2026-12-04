@@ -1,4 +1,5 @@
 "use client";
+// Overview, robot registry, alerts and settings pages.
 import { useFleet, usePermission, useBackend } from "@/lib/backend/store";
 import { useI18n } from "@/lib/i18n";
 import { useState } from "react";

@@ -33,8 +33,16 @@ const lease = () => ({
   },
 });
 const handlers = {
-  AcquireLease: () => binary(AcquireLeaseResponseSchema, lease()),
-  RenewLease: () => binary(RenewLeaseResponseSchema, lease()),
+  AcquireLease: () =>
+    binary(AcquireLeaseResponseSchema, {
+      ...lease(),
+      serverTimeUnixNs: BigInt(Date.now()) * 1_000_000n,
+    }),
+  RenewLease: () =>
+    binary(RenewLeaseResponseSchema, {
+      ...lease(),
+      serverTimeUnixNs: BigInt(Date.now()) * 1_000_000n,
+    }),
   ReleaseLease: () => Buffer.alloc(0),
 };
 const parameters = [

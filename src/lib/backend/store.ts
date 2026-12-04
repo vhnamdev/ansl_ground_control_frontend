@@ -1,4 +1,7 @@
 "use client";
+// Backend state (zustand): session, registry, live snapshots, lease, trails,
+// plus permission helpers.
+import { useMemo } from "react";
 import { create } from "zustand";
 import {
   type Robot as ApiRobot,
@@ -18,15 +21,31 @@ import type {
   Lease,
 } from "@/gen/orgcs/api/v1/control_service_pb";
 import { DataQuality } from "@/gen/orgcs/urp/v1/common_pb";
-import type { ValidationIssue } from "@/gen/orgcs/api/v1/mission_service_pb";
 import { createApi, type BackendApi, apiError } from "./api";
 import { useGcs } from "../store";
 import type { Robot } from "../fleet";
+import { telemetryNumber, hasKnownQuality } from "../telemetry-values";
+import { supportsMissions } from "../robot-contract";
+import { clone } from "@bufbuild/protobuf";
+import {
+  RobotConfigurationSchema,
+  type RobotConfiguration,
+} from "@/gen/orgcs/api/v1/configuration_pb";
 import { robotColor } from "../robot-colors";
-import type { MissionVersion } from "@/gen/orgcs/api/v1/mission_service_pb";
+import type { Tf } from "../merged-map";
+import type {
+  MissionRecord,
+  MissionUpload,
+  MissionVersion,
+  ValidationIssue,
+} from "@/gen/orgcs/api/v1/mission_service_pb";
+import type { MissionItemKind } from "@/gen/orgcs/urp/v1/identity_pb";
 export const defaultApiUrl =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
-type BackendState = {
+import type { ManualSource } from "../manual-input";
+export type BackendState = {
+  manualSource: ManualSource;
+  manualReversing: boolean;
   mode: "mock" | "backend";
   api: BackendApi | null;
   principal: Principal | null;
@@ -40,6 +59,19 @@ type BackendState = {
   alerts: Record<string, Alert>;
   commands: CommandRecord[];
   lease: Lease | undefined;
+  /** Leases retained by a fleet mission, independent of the selected robot. */
+  fleetLeases: Record<string, Lease>;
+  /** Uploads started by the current fleet session. */
+  fleetMissions: Record<
+    string,
+    {
+      missionId: string;
+      version: number;
+      checksum: string;
+      name: string;
+      stopping?: boolean;
+    }
+  >;
   connected: Record<string, boolean>;
   error: string;
   validationIssues: ValidationIssue[];
@@ -49,12 +81,30 @@ type BackendState = {
   home: Record<string, [number, number]>;
   /** Published mission versions robots report running, by "missionId@version". */
   missionPlans: Record<string, MissionVersion>;
+  /** Mission editor workflow state, isolated by robot across selection changes. */
+  missionEditors: Record<
+    string,
+    {
+      mission?: MissionRecord;
+      version?: MissionVersion;
+      upload?: MissionUpload;
+      saved: string;
+      altitude: number;
+      kinds: Record<string, MissionItemKind>;
+      returnHome: boolean;
+    }
+  >;
   /** Telemetry history of the selected robot (GetStateHistory, 1 Hz). */
   history: Record<string, HistorySample[]>;
   /** Set when the access token expired or was revoked. */
   sessionExpired: boolean;
+  gcsConfigurations: Record<string, RobotConfiguration>;
+  /** Accepted merged-map alignment (second robot's map frame in the first's), by pairKey. Session only. */
+  mergedAlignments: Record<string, Tf>;
 };
 export const useBackend = create<BackendState>(() => ({
+  manualSource: "none",
+  manualReversing: false,
   mode: "mock",
   api: null,
   principal: null,
@@ -68,24 +118,59 @@ export const useBackend = create<BackendState>(() => ({
   alerts: {},
   commands: [],
   lease: undefined,
+  fleetLeases: {},
+  fleetMissions: {},
   connected: {},
   error: "",
   validationIssues: [],
   trail: {},
   home: {},
   missionPlans: {},
+  missionEditors: {},
   history: {},
   sessionExpired: false,
+  gcsConfigurations: {},
+  mergedAlignments: {},
 }));
 /** Positions kept per robot (all robots are drawn). */
 const TRAIL_MAX = 600;
+/** Backend robots minus simulated ones unless the viewer shows them. */
+export function useBackendFleet() {
+  const real = useBackend((s) => s.robots);
+  const showSim = useGcs((s) => s.showSimulated);
+  // Memoised: callers use the array as an effect dependency.
+  return useMemo(
+    () => (showSim ? real : real.filter((r) => !r.simulated)),
+    [real, showSim],
+  );
+}
 export function useFleet() {
   const mock = useGcs((s) => s.robots);
   const mode = useBackend((s) => s.mode);
-  const real = useBackend((s) => s.robots);
-  return mode === "mock" ? mock : real;
+  const visible = useBackendFleet();
+  return mode === "mock" ? mock : visible;
 }
-/** A client request id for one user action (spec §7.4): reuse it when the same action is retried. */
+/** Alerts, without those of hidden simulated robots. */
+export function useVisibleAlerts() {
+  const alerts = useBackend((s) => s.alerts);
+  const real = useBackend((s) => s.robots);
+  const showSim = useGcs((s) => s.showSimulated);
+  return useMemo(() => {
+    const hidden = new Set(
+      showSim ? [] : real.filter((r) => r.simulated).map((r) => r.id),
+    );
+    return Object.values(alerts).filter((a) => !hidden.has(a.robotId));
+  }, [alerts, real, showSim]);
+}
+
+/** Registry entries to offer in pickers, without simulated robots unless shown. */
+export function visibleRegistry(registry: Record<string, ApiRobot>) {
+  const showSim = useGcs.getState().showSimulated;
+  return Object.values(registry).filter(
+    (r) => showSim || !r.identity?.simulated,
+  );
+}
+/** A client request id for one user action: reuse it when the same action is retried. */
 export function newRequestId() {
   return crypto.randomUUID();
 }
@@ -94,7 +179,7 @@ export function usePermission(permission: string) {
   const principal = useBackend((s) => s.principal);
   return mode === "mock" || !!principal?.permissions.includes(permission);
 }
-/** Owner or DRIVE share, and a member (spec §7.1–7.2). The server decides; this only shapes the UI. */
+/** Owner or DRIVE share, and a member. The server decides; this only shapes the UI. */
 export function canDriveRobot(raw: ApiRobot, principal: Principal | null) {
   if (!principal?.roles.includes("member")) return false;
   return (
@@ -110,8 +195,15 @@ export function projectRobot(
   principal: Principal | null = useBackend.getState().principal,
 ): Robot {
   const s = snapshot?.state;
+  const known = hasKnownQuality(s?.quality);
   const type =
-    raw.vehicleType === 2 ? "USV" : raw.vehicleType === 3 ? "UAV" : "UGV";
+    raw.vehicleType === 2
+      ? "USV"
+      : raw.vehicleType === 3
+        ? "UAV"
+        : raw.vehicleType === 4
+          ? "QUADRUPED"
+          : "UGV";
   return {
     enabled: raw.enabled,
     owner: raw.ownerUsername,
@@ -134,18 +226,30 @@ export function projectRobot(
           ? "stale"
           : "offline",
     battery: s?.battery?.percent ?? 0,
-    batteryAvailable: s?.battery?.availability === 1,
+    batteryAvailable:
+      known &&
+      s?.battery?.availability === 1 &&
+      Number.isFinite(s.battery.percent) &&
+      s.battery.percent >= 0 &&
+      s.battery.percent <= 100,
     mode: s?.mode?.mode || "—",
     position: [s?.position?.longitudeDeg ?? 0, s?.position?.latitudeDeg ?? 0],
-    positionValid: !!s?.positionValid,
+    positionValid:
+      known &&
+      !!s?.positionValid &&
+      !!s.position &&
+      Number.isFinite(s.position.latitudeDeg) &&
+      Number.isFinite(s.position.longitudeDeg) &&
+      Math.abs(s.position.latitudeDeg) <= 90 &&
+      Math.abs(s.position.longitudeDeg) <= 180,
     simulated:
       !!raw.identity?.simulated || s?.quality === DataQuality.SIMULATED,
     freshness: snapshot ? Freshness[snapshot.freshness] : "OFFLINE",
     ageMs: snapshot ? Number(snapshot.ageMs) : undefined,
-    speed: s?.groundSpeedMps ?? 0,
-    heading: s?.headingDeg ?? 0,
+    speed: telemetryNumber(s?.groundSpeedMps, s?.quality),
+    heading: telemetryNumber(s?.headingDeg, s?.quality) ?? 0,
     camera: !!raw.capabilities?.cameras.length,
-    mission: !!raw.capabilities?.missions?.supported,
+    mission: supportsMissions(raw),
     lastSeen: snapshot ? `${snapshot.ageMs} ms` : "Not connected",
     color: robotColor(raw.robotId),
   };
@@ -182,7 +286,11 @@ export function putSnapshot(snapshot: StateSnapshot) {
     };
     // Extend every robot's trail; remember its first fix as home.
     const trail = s.trail[snapshot.robotId] ?? [];
-    if (state?.positionValid && state.position) {
+    const disarmed =
+      s.snapshots[snapshot.robotId]?.state?.mode?.armed === true &&
+      state?.mode?.armed === false;
+    if (disarmed) next.trail = { ...s.trail, [snapshot.robotId]: [] };
+    else if (state?.positionValid && state.position) {
       const p: [number, number] = [
         state.position.longitudeDeg,
         state.position.latitudeDeg,
@@ -205,13 +313,17 @@ export function putSnapshot(snapshot: StateSnapshot) {
   });
   rebuild();
 }
+const historyRequests = new Map<string, symbol>();
 /** Loads the last `minutes` of history for robotId and starts its live trail. */
 export async function loadHistory(
   api: BackendApi,
   robotId: string,
   minutes = 15,
   signal?: AbortSignal,
+  seedTrail = true,
 ) {
+  const request = Symbol(robotId);
+  historyRequests.set(robotId, request);
   const end = new Date();
   const start = new Date(end.getTime() - minutes * 60_000);
   const ts = (d: Date) => ({
@@ -222,13 +334,21 @@ export async function loadHistory(
     { robotId, start: ts(start), end: ts(end), maxPoints: 900 },
     { signal },
   );
+  if (
+    signal?.aborted ||
+    historyRequests.get(robotId) !== request ||
+    useBackend.getState().api !== api
+  )
+    return;
   const trail = result.samples
     .filter((p) => p.positionValid)
     .map((p) => [p.longitudeDeg, p.latitudeDeg] as [number, number]);
   useBackend.setState((s) => ({
     history: { ...s.history, [robotId]: result.samples },
     // History replaces the live samples of this robot only.
-    trail: { ...s.trail, [robotId]: trail.slice(-TRAIL_MAX) },
+    ...(seedTrail
+      ? { trail: { ...s.trail, [robotId]: trail.slice(-TRAIL_MAX) } }
+      : {}),
   }));
 }
 /** Prefers an online robot with a GPS fix, then any online robot, then the first. */
@@ -244,8 +364,8 @@ export function pickRobot(robots: Robot[], current?: string) {
     robots[0]
   )?.id;
 }
-export function backendAlertEvents() {
-  return Object.values(useBackend.getState().alerts).map((a) => ({
+export function backendAlertEvents(alerts: Alert[]) {
+  return alerts.map((a) => ({
     id: a.alertId,
     time: a.raisedAt
       ? new Date(Number(a.raisedAt.seconds) * 1000).toLocaleTimeString("en-GB")
@@ -306,6 +426,7 @@ export async function connectBackend(
     projectRobot(r, snapshots[r.robotId], principal),
   );
   const leavingMock = useBackend.getState().mode === "mock";
+  historyRequests.clear();
   useBackend.setState({
     mode: "backend",
     api,
@@ -320,6 +441,8 @@ export async function connectBackend(
     alerts: {},
     commands: [],
     lease: undefined,
+    fleetLeases: {},
+    fleetMissions: {},
     connected: {},
     error: "",
     validationIssues: [],
@@ -333,8 +456,10 @@ export async function connectBackend(
         ]),
     ),
     missionPlans: {},
+    missionEditors: {},
     history: {},
     sessionExpired: false,
+    gcsConfigurations: {},
   });
   const gcs = useGcs.getState();
   gcs.setMissionState("draft");
@@ -343,6 +468,7 @@ export async function connectBackend(
     gcs.setWaypoints([]);
     gcs.setMissionName("");
   }
+  gcs.setMissionDraftIsolation(true);
   const pick = pickRobot(projected, gcs.selectedId);
   if (pick) gcs.selectRobot(pick);
 }
@@ -350,11 +476,19 @@ export function reportBackendError(error: unknown) {
   useBackend.setState({ error: apiError(error) });
 }
 export function disconnectBackend() {
+  historyRequests.clear();
   const s = useBackend.getState();
-  if (s.lease && s.api)
-    void s.api.control
-      .releaseLease({ leaseId: s.lease.leaseId })
-      .catch(() => {});
+  if (s.api) {
+    const leases = new Map(
+      [...Object.values(s.fleetLeases), ...(s.lease ? [s.lease] : [])].map(
+        (lease) => [lease.leaseId, lease],
+      ),
+    );
+    for (const lease of leases.values())
+      void s.api.control
+        .releaseLease({ leaseId: lease.leaseId })
+        .catch(() => {});
+  }
   useBackend.setState({
     mode: "mock",
     api: null,
@@ -367,14 +501,55 @@ export function disconnectBackend() {
     alerts: {},
     commands: [],
     lease: undefined,
+    fleetLeases: {},
+    fleetMissions: {},
     connected: {},
     error: "",
     validationIssues: [],
     trail: {},
     home: {},
     missionPlans: {},
+    missionEditors: {},
     history: {},
     sessionExpired: false,
+    gcsConfigurations: {},
+    mergedAlignments: {},
   });
   useGcs.getState().setMissionState("draft");
+  useGcs.getState().setMissionDraftIsolation(false);
+}
+
+// Responses are scoped to the current API and monotonic per robot. A late fetch
+// cannot undo a save/restore already applied by the editor.
+export function putGcsConfiguration(
+  api: BackendApi,
+  configuration: RobotConfiguration,
+) {
+  const s = useBackend.getState();
+  const id = configuration.robotId;
+  if (
+    s.api !== api ||
+    !s.registry[id] ||
+    configuration.modules?.schemaVersion !== 1 ||
+    configuration.revision < (s.gcsConfigurations[id]?.revision ?? 0n)
+  )
+    return;
+  useBackend.setState({
+    gcsConfigurations: {
+      ...s.gcsConfigurations,
+      [id]: clone(RobotConfigurationSchema, configuration),
+    },
+  });
+}
+export async function loadGcsConfiguration(
+  api: BackendApi,
+  robotId: string,
+  signal: AbortSignal,
+) {
+  const { configuration } = await api.fleet.getRobotConfiguration(
+    { robotId },
+    { signal },
+  );
+  if (!signal.aborted && configuration?.robotId === robotId)
+    putGcsConfiguration(api, configuration);
 }
