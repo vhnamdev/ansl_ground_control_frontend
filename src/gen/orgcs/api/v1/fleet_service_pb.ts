@@ -10,6 +10,8 @@ import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { VehicleType } from "../../urp/v1/common_pb";
 import { file_orgcs_urp_v1_common } from "../../urp/v1/common_pb";
+import type { GetRobotConfigurationRequestSchema, GetRobotConfigurationResponseSchema, ListRobotConfigurationRevisionsRequestSchema, ListRobotConfigurationRevisionsResponseSchema, RestoreRobotConfigurationRequestSchema, RestoreRobotConfigurationResponseSchema, SaveRobotConfigurationRequestSchema, SaveRobotConfigurationResponseSchema, ValidateRobotConfigurationRequestSchema, ValidateRobotConfigurationResponseSchema } from "./configuration_pb";
+import { file_orgcs_api_v1_configuration } from "./configuration_pb";
 import type { CapabilitySet, RobotIdentity } from "../../urp/v1/identity_pb";
 import { file_orgcs_urp_v1_identity } from "../../urp/v1/identity_pb";
 import type { Message } from "@bufbuild/protobuf";
@@ -18,7 +20,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file orgcs/api/v1/fleet_service.proto.
  */
 export const file_orgcs_api_v1_fleet_service: GenFile = /*@__PURE__*/
-  fileDesc("CiBvcmdjcy9hcGkvdjEvZmxlZXRfc2VydmljZS5wcm90bxIMb3JnY3MuYXBpLnYxIlkKClJvYm90R3JhbnQSDwoHc3ViamVjdBgBIAEoCRIQCgh1c2VybmFtZRgCIAEoCRIoCgVsZXZlbBgDIAEoDjIZLm9yZ2NzLmFwaS52MS5BY2Nlc3NMZXZlbCJhChFTaGFyZVJvYm90UmVxdWVzdBIQCghyb2JvdF9pZBgBIAEoCRIQCgh1c2VybmFtZRgCIAEoCRIoCgVsZXZlbBgDIAEoDjIZLm9yZ2NzLmFwaS52MS5BY2Nlc3NMZXZlbCI4ChJTaGFyZVJvYm90UmVzcG9uc2USIgoFcm9ib3QYASABKAsyEy5vcmdjcy5hcGkudjEuUm9ib3QiOQoTVW5zaGFyZVJvYm90UmVxdWVzdBIQCghyb2JvdF9pZBgBIAEoCRIQCgh1c2VybmFtZRgCIAEoCSI6ChRVbnNoYXJlUm9ib3RSZXNwb25zZRIiCgVyb2JvdBgBIAEoCzITLm9yZ2NzLmFwaS52MS5Sb2JvdCJUChRUcmFuc2ZlclJvYm90UmVxdWVzdBIQCghyb2JvdF9pZBgBIAEoCRIaChJuZXdfb3duZXJfdXNlcm5hbWUYAiABKAkSDgoGcmVhc29uGAMgASgJIjsKFVRyYW5zZmVyUm9ib3RSZXNwb25zZRIiCgVyb2JvdBgBIAEoCzITLm9yZ2NzLmFwaS52MS5Sb2JvdCI7ChJTZXRSb2JvdEtleVJlcXVlc3QSEAoIcm9ib3RfaWQYASABKAkSEwoLcHVibGljX25rZXkYAiABKAkiOQoTU2V0Um9ib3RLZXlSZXNwb25zZRIiCgVyb2JvdBgBIAEoCzITLm9yZ2NzLmFwaS52MS5Sb2JvdCI5ChVSZXZva2VSb2JvdEtleVJlcXVlc3QSEAoIcm9ib3RfaWQYASABKAkSDgoGcmVhc29uGAIgASgJIjwKFlJldm9rZVJvYm90S2V5UmVzcG9uc2USIgoFcm9ib3QYASABKAsyEy5vcmdjcy5hcGkudjEuUm9ib3Qi/QQKBVJvYm90EhAKCHJvYm90X2lkGAEgASgJEhQKDGRpc3BsYXlfbmFtZRgCIAEoCRIvCgx2ZWhpY2xlX3R5cGUYAyABKA4yGS5vcmdjcy51cnAudjEuVmVoaWNsZVR5cGUSDQoFbW9kZWwYBCABKAkSDAoEc2l0ZRgFIAEoCRIZCg1hY2Nlc3NfZ3JvdXBzGAYgAygJQgIYARIMCgR0YWdzGAcgAygJEg8KB2VuYWJsZWQYCCABKAgSMAoMY29ubmVjdGl2aXR5GAkgASgOMhoub3JnY3MuYXBpLnYxLkNvbm5lY3Rpdml0eRIwCgxsYXN0X3NlZW5fYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi0KCGlkZW50aXR5GAsgASgLMhsub3JnY3MudXJwLnYxLlJvYm90SWRlbnRpdHkSMQoMY2FwYWJpbGl0aWVzGAwgASgLMhsub3JnY3MudXJwLnYxLkNhcGFiaWxpdHlTZXQSLgoKY3JlYXRlZF9hdBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKdXBkYXRlZF9hdBgOIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASNAoQbGFzdF9hbm5vdW5jZV9hdBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFQoNb3duZXJfc3ViamVjdBgQIAEoCRIWCg5vd25lcl91c2VybmFtZRgRIAEoCRIoCgZncmFudHMYEiADKAsyGC5vcmdjcy5hcGkudjEuUm9ib3RHcmFudBIPCgdoYXNfa2V5GBMgASgIIl8KEUxpc3RSb2JvdHNSZXF1ZXN0Ei8KDHZlaGljbGVfdHlwZRgBIAEoDjIZLm9yZ2NzLnVycC52MS5WZWhpY2xlVHlwZRIMCgRzaXRlGAIgASgJEgsKA3RhZxgDIAEoCSI5ChJMaXN0Um9ib3RzUmVzcG9uc2USIwoGcm9ib3RzGAEgAygLMhMub3JnY3MuYXBpLnYxLlJvYm90IiMKD0dldFJvYm90UmVxdWVzdBIQCghyb2JvdF9pZBgBIAEoCSI2ChBHZXRSb2JvdFJlc3BvbnNlEiIKBXJvYm90GAEgASgLMhMub3JnY3MuYXBpLnYxLlJvYm90IrEBChRSZWdpc3RlclJvYm90UmVxdWVzdBIQCghyb2JvdF9pZBgBIAEoCRIUCgxkaXNwbGF5X25hbWUYAiABKAkSLwoMdmVoaWNsZV90eXBlGAMgASgOMhkub3JnY3MudXJwLnYxLlZlaGljbGVUeXBlEg0KBW1vZGVsGAQgASgJEgwKBHNpdGUYBSABKAkSFQoNYWNjZXNzX2dyb3VwcxgGIAMoCRIMCgR0YWdzGAcgAygJIjsKFVJlZ2lzdGVyUm9ib3RSZXNwb25zZRIiCgVyb2JvdBgBIAEoCzITLm9yZ2NzLmFwaS52MS5Sb2JvdCJ+ChJVcGRhdGVSb2JvdFJlcXVlc3QSEAoIcm9ib3RfaWQYASABKAkSFAoMZGlzcGxheV9uYW1lGAIgASgJEg0KBW1vZGVsGAMgASgJEgwKBHNpdGUYBCABKAkSFQoNYWNjZXNzX2dyb3VwcxgFIAMoCRIMCgR0YWdzGAYgAygJIjkKE1VwZGF0ZVJvYm90UmVzcG9uc2USIgoFcm9ib3QYASABKAsyEy5vcmdjcy5hcGkudjEuUm9ib3QiSwoWU2V0Um9ib3RFbmFibGVkUmVxdWVzdBIQCghyb2JvdF9pZBgBIAEoCRIPCgdlbmFibGVkGAIgASgIEg4KBnJlYXNvbhgDIAEoCSI9ChdTZXRSb2JvdEVuYWJsZWRSZXNwb25zZRIiCgVyb2JvdBgBIAEoCzITLm9yZ2NzLmFwaS52MS5Sb2JvdCITChFXYXRjaEZsZWV0UmVxdWVzdCJgChJXYXRjaEZsZWV0UmVzcG9uc2USJQoGdXBzZXJ0GAEgASgLMhMub3JnY3MuYXBpLnYxLlJvYm90SAASGgoQcmVtb3ZlZF9yb2JvdF9pZBgCIAEoCUgAQgcKBWV2ZW50KloKC0FjY2Vzc0xldmVsEhwKGEFDQ0VTU19MRVZFTF9VTlNQRUNJRklFRBAAEhUKEUFDQ0VTU19MRVZFTF9WSUVXEAESFgoSQUNDRVNTX0xFVkVMX0RSSVZFEAIqlAEKDENvbm5lY3Rpdml0eRIcChhDT05ORUNUSVZJVFlfVU5TUEVDSUZJRUQQABIbChdDT05ORUNUSVZJVFlfTkVWRVJfU0VFThABEhcKE0NPTk5FQ1RJVklUWV9PTkxJTkUQAhIWChJDT05ORUNUSVZJVFlfU1RBTEUQAxIYChRDT05ORUNUSVZJVFlfT0ZGTElORRAEMr4HCgxGbGVldFNlcnZpY2USTwoKTGlzdFJvYm90cxIfLm9yZ2NzLmFwaS52MS5MaXN0Um9ib3RzUmVxdWVzdBogLm9yZ2NzLmFwaS52MS5MaXN0Um9ib3RzUmVzcG9uc2USSQoIR2V0Um9ib3QSHS5vcmdjcy5hcGkudjEuR2V0Um9ib3RSZXF1ZXN0Gh4ub3JnY3MuYXBpLnYxLkdldFJvYm90UmVzcG9uc2USWAoNUmVnaXN0ZXJSb2JvdBIiLm9yZ2NzLmFwaS52MS5SZWdpc3RlclJvYm90UmVxdWVzdBojLm9yZ2NzLmFwaS52MS5SZWdpc3RlclJvYm90UmVzcG9uc2USUgoLVXBkYXRlUm9ib3QSIC5vcmdjcy5hcGkudjEuVXBkYXRlUm9ib3RSZXF1ZXN0GiEub3JnY3MuYXBpLnYxLlVwZGF0ZVJvYm90UmVzcG9uc2USXgoPU2V0Um9ib3RFbmFibGVkEiQub3JnY3MuYXBpLnYxLlNldFJvYm90RW5hYmxlZFJlcXVlc3QaJS5vcmdjcy5hcGkudjEuU2V0Um9ib3RFbmFibGVkUmVzcG9uc2USUQoKV2F0Y2hGbGVldBIfLm9yZ2NzLmFwaS52MS5XYXRjaEZsZWV0UmVxdWVzdBogLm9yZ2NzLmFwaS52MS5XYXRjaEZsZWV0UmVzcG9uc2UwARJPCgpTaGFyZVJvYm90Eh8ub3JnY3MuYXBpLnYxLlNoYXJlUm9ib3RSZXF1ZXN0GiAub3JnY3MuYXBpLnYxLlNoYXJlUm9ib3RSZXNwb25zZRJVCgxVbnNoYXJlUm9ib3QSIS5vcmdjcy5hcGkudjEuVW5zaGFyZVJvYm90UmVxdWVzdBoiLm9yZ2NzLmFwaS52MS5VbnNoYXJlUm9ib3RSZXNwb25zZRJYCg1UcmFuc2ZlclJvYm90EiIub3JnY3MuYXBpLnYxLlRyYW5zZmVyUm9ib3RSZXF1ZXN0GiMub3JnY3MuYXBpLnYxLlRyYW5zZmVyUm9ib3RSZXNwb25zZRJSCgtTZXRSb2JvdEtleRIgLm9yZ2NzLmFwaS52MS5TZXRSb2JvdEtleVJlcXVlc3QaIS5vcmdjcy5hcGkudjEuU2V0Um9ib3RLZXlSZXNwb25zZRJbCg5SZXZva2VSb2JvdEtleRIjLm9yZ2NzLmFwaS52MS5SZXZva2VSb2JvdEtleVJlcXVlc3QaJC5vcmdjcy5hcGkudjEuUmV2b2tlUm9ib3RLZXlSZXNwb25zZWIGcHJvdG8z", [file_google_protobuf_timestamp, file_orgcs_urp_v1_common, file_orgcs_urp_v1_identity]);
+  fileDesc("CiBvcmdjcy9hcGkvdjEvZmxlZXRfc2VydmljZS5wcm90bxIMb3JnY3MuYXBpLnYxIlkKClJvYm90R3JhbnQSDwoHc3ViamVjdBgBIAEoCRIQCgh1c2VybmFtZRgCIAEoCRIoCgVsZXZlbBgDIAEoDjIZLm9yZ2NzLmFwaS52MS5BY2Nlc3NMZXZlbCJhChFTaGFyZVJvYm90UmVxdWVzdBIQCghyb2JvdF9pZBgBIAEoCRIQCgh1c2VybmFtZRgCIAEoCRIoCgVsZXZlbBgDIAEoDjIZLm9yZ2NzLmFwaS52MS5BY2Nlc3NMZXZlbCI4ChJTaGFyZVJvYm90UmVzcG9uc2USIgoFcm9ib3QYASABKAsyEy5vcmdjcy5hcGkudjEuUm9ib3QiOQoTVW5zaGFyZVJvYm90UmVxdWVzdBIQCghyb2JvdF9pZBgBIAEoCRIQCgh1c2VybmFtZRgCIAEoCSI6ChRVbnNoYXJlUm9ib3RSZXNwb25zZRIiCgVyb2JvdBgBIAEoCzITLm9yZ2NzLmFwaS52MS5Sb2JvdCJUChRUcmFuc2ZlclJvYm90UmVxdWVzdBIQCghyb2JvdF9pZBgBIAEoCRIaChJuZXdfb3duZXJfdXNlcm5hbWUYAiABKAkSDgoGcmVhc29uGAMgASgJIjsKFVRyYW5zZmVyUm9ib3RSZXNwb25zZRIiCgVyb2JvdBgBIAEoCzITLm9yZ2NzLmFwaS52MS5Sb2JvdCI7ChJTZXRSb2JvdEtleVJlcXVlc3QSEAoIcm9ib3RfaWQYASABKAkSEwoLcHVibGljX25rZXkYAiABKAkiOQoTU2V0Um9ib3RLZXlSZXNwb25zZRIiCgVyb2JvdBgBIAEoCzITLm9yZ2NzLmFwaS52MS5Sb2JvdCI5ChVSZXZva2VSb2JvdEtleVJlcXVlc3QSEAoIcm9ib3RfaWQYASABKAkSDgoGcmVhc29uGAIgASgJIjwKFlJldm9rZVJvYm90S2V5UmVzcG9uc2USIgoFcm9ib3QYASABKAsyEy5vcmdjcy5hcGkudjEuUm9ib3QiLwobQ3JlYXRlRW5yb2xsbWVudENvZGVSZXF1ZXN0EhAKCHJvYm90X2lkGAEgASgJIlwKHENyZWF0ZUVucm9sbG1lbnRDb2RlUmVzcG9uc2USDAoEY29kZRgBIAEoCRIuCgpleHBpcmVzX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIyCg1FbnJvbGxSZXF1ZXN0EgwKBGNvZGUYASABKAkSEwoLcHVibGljX25rZXkYAiABKAkiSgoORW5yb2xsUmVzcG9uc2USEAoIcm9ib3RfaWQYASABKAkSEQoJbmF0c191cmxzGAIgAygJEhMKC25hdHNfY2FfcGVtGAMgASgJIv0ECgVSb2JvdBIQCghyb2JvdF9pZBgBIAEoCRIUCgxkaXNwbGF5X25hbWUYAiABKAkSLwoMdmVoaWNsZV90eXBlGAMgASgOMhkub3JnY3MudXJwLnYxLlZlaGljbGVUeXBlEg0KBW1vZGVsGAQgASgJEgwKBHNpdGUYBSABKAkSGQoNYWNjZXNzX2dyb3VwcxgGIAMoCUICGAESDAoEdGFncxgHIAMoCRIPCgdlbmFibGVkGAggASgIEjAKDGNvbm5lY3Rpdml0eRgJIAEoDjIaLm9yZ2NzLmFwaS52MS5Db25uZWN0aXZpdHkSMAoMbGFzdF9zZWVuX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBItCghpZGVudGl0eRgLIAEoCzIbLm9yZ2NzLnVycC52MS5Sb2JvdElkZW50aXR5EjEKDGNhcGFiaWxpdGllcxgMIAEoCzIbLm9yZ2NzLnVycC52MS5DYXBhYmlsaXR5U2V0Ei4KCmNyZWF0ZWRfYXQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjQKEGxhc3RfYW5ub3VuY2VfYXQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhUKDW93bmVyX3N1YmplY3QYECABKAkSFgoOb3duZXJfdXNlcm5hbWUYESABKAkSKAoGZ3JhbnRzGBIgAygLMhgub3JnY3MuYXBpLnYxLlJvYm90R3JhbnQSDwoHaGFzX2tleRgTIAEoCCJfChFMaXN0Um9ib3RzUmVxdWVzdBIvCgx2ZWhpY2xlX3R5cGUYASABKA4yGS5vcmdjcy51cnAudjEuVmVoaWNsZVR5cGUSDAoEc2l0ZRgCIAEoCRILCgN0YWcYAyABKAkiOQoSTGlzdFJvYm90c1Jlc3BvbnNlEiMKBnJvYm90cxgBIAMoCzITLm9yZ2NzLmFwaS52MS5Sb2JvdCIjCg9HZXRSb2JvdFJlcXVlc3QSEAoIcm9ib3RfaWQYASABKAkiNgoQR2V0Um9ib3RSZXNwb25zZRIiCgVyb2JvdBgBIAEoCzITLm9yZ2NzLmFwaS52MS5Sb2JvdCKxAQoUUmVnaXN0ZXJSb2JvdFJlcXVlc3QSEAoIcm9ib3RfaWQYASABKAkSFAoMZGlzcGxheV9uYW1lGAIgASgJEi8KDHZlaGljbGVfdHlwZRgDIAEoDjIZLm9yZ2NzLnVycC52MS5WZWhpY2xlVHlwZRINCgVtb2RlbBgEIAEoCRIMCgRzaXRlGAUgASgJEhUKDWFjY2Vzc19ncm91cHMYBiADKAkSDAoEdGFncxgHIAMoCSI7ChVSZWdpc3RlclJvYm90UmVzcG9uc2USIgoFcm9ib3QYASABKAsyEy5vcmdjcy5hcGkudjEuUm9ib3QifgoSVXBkYXRlUm9ib3RSZXF1ZXN0EhAKCHJvYm90X2lkGAEgASgJEhQKDGRpc3BsYXlfbmFtZRgCIAEoCRINCgVtb2RlbBgDIAEoCRIMCgRzaXRlGAQgASgJEhUKDWFjY2Vzc19ncm91cHMYBSADKAkSDAoEdGFncxgGIAMoCSI5ChNVcGRhdGVSb2JvdFJlc3BvbnNlEiIKBXJvYm90GAEgASgLMhMub3JnY3MuYXBpLnYxLlJvYm90IksKFlNldFJvYm90RW5hYmxlZFJlcXVlc3QSEAoIcm9ib3RfaWQYASABKAkSDwoHZW5hYmxlZBgCIAEoCBIOCgZyZWFzb24YAyABKAkiPQoXU2V0Um9ib3RFbmFibGVkUmVzcG9uc2USIgoFcm9ib3QYASABKAsyEy5vcmdjcy5hcGkudjEuUm9ib3QiEwoRV2F0Y2hGbGVldFJlcXVlc3QiYAoSV2F0Y2hGbGVldFJlc3BvbnNlEiUKBnVwc2VydBgBIAEoCzITLm9yZ2NzLmFwaS52MS5Sb2JvdEgAEhoKEHJlbW92ZWRfcm9ib3RfaWQYAiABKAlIAEIHCgVldmVudCpaCgtBY2Nlc3NMZXZlbBIcChhBQ0NFU1NfTEVWRUxfVU5TUEVDSUZJRUQQABIVChFBQ0NFU1NfTEVWRUxfVklFVxABEhYKEkFDQ0VTU19MRVZFTF9EUklWRRACKpQBCgxDb25uZWN0aXZpdHkSHAoYQ09OTkVDVElWSVRZX1VOU1BFQ0lGSUVEEAASGwoXQ09OTkVDVElWSVRZX05FVkVSX1NFRU4QARIXChNDT05ORUNUSVZJVFlfT05MSU5FEAISFgoSQ09OTkVDVElWSVRZX1NUQUxFEAMSGAoUQ09OTkVDVElWSVRZX09GRkxJTkUQBDKkDQoMRmxlZXRTZXJ2aWNlEnAKFUdldFJvYm90Q29uZmlndXJhdGlvbhIqLm9yZ2NzLmFwaS52MS5HZXRSb2JvdENvbmZpZ3VyYXRpb25SZXF1ZXN0Gisub3JnY3MuYXBpLnYxLkdldFJvYm90Q29uZmlndXJhdGlvblJlc3BvbnNlEn8KGlZhbGlkYXRlUm9ib3RDb25maWd1cmF0aW9uEi8ub3JnY3MuYXBpLnYxLlZhbGlkYXRlUm9ib3RDb25maWd1cmF0aW9uUmVxdWVzdBowLm9yZ2NzLmFwaS52MS5WYWxpZGF0ZVJvYm90Q29uZmlndXJhdGlvblJlc3BvbnNlEnMKFlNhdmVSb2JvdENvbmZpZ3VyYXRpb24SKy5vcmdjcy5hcGkudjEuU2F2ZVJvYm90Q29uZmlndXJhdGlvblJlcXVlc3QaLC5vcmdjcy5hcGkudjEuU2F2ZVJvYm90Q29uZmlndXJhdGlvblJlc3BvbnNlEo4BCh9MaXN0Um9ib3RDb25maWd1cmF0aW9uUmV2aXNpb25zEjQub3JnY3MuYXBpLnYxLkxpc3RSb2JvdENvbmZpZ3VyYXRpb25SZXZpc2lvbnNSZXF1ZXN0GjUub3JnY3MuYXBpLnYxLkxpc3RSb2JvdENvbmZpZ3VyYXRpb25SZXZpc2lvbnNSZXNwb25zZRJ8ChlSZXN0b3JlUm9ib3RDb25maWd1cmF0aW9uEi4ub3JnY3MuYXBpLnYxLlJlc3RvcmVSb2JvdENvbmZpZ3VyYXRpb25SZXF1ZXN0Gi8ub3JnY3MuYXBpLnYxLlJlc3RvcmVSb2JvdENvbmZpZ3VyYXRpb25SZXNwb25zZRJPCgpMaXN0Um9ib3RzEh8ub3JnY3MuYXBpLnYxLkxpc3RSb2JvdHNSZXF1ZXN0GiAub3JnY3MuYXBpLnYxLkxpc3RSb2JvdHNSZXNwb25zZRJJCghHZXRSb2JvdBIdLm9yZ2NzLmFwaS52MS5HZXRSb2JvdFJlcXVlc3QaHi5vcmdjcy5hcGkudjEuR2V0Um9ib3RSZXNwb25zZRJYCg1SZWdpc3RlclJvYm90EiIub3JnY3MuYXBpLnYxLlJlZ2lzdGVyUm9ib3RSZXF1ZXN0GiMub3JnY3MuYXBpLnYxLlJlZ2lzdGVyUm9ib3RSZXNwb25zZRJSCgtVcGRhdGVSb2JvdBIgLm9yZ2NzLmFwaS52MS5VcGRhdGVSb2JvdFJlcXVlc3QaIS5vcmdjcy5hcGkudjEuVXBkYXRlUm9ib3RSZXNwb25zZRJeCg9TZXRSb2JvdEVuYWJsZWQSJC5vcmdjcy5hcGkudjEuU2V0Um9ib3RFbmFibGVkUmVxdWVzdBolLm9yZ2NzLmFwaS52MS5TZXRSb2JvdEVuYWJsZWRSZXNwb25zZRJRCgpXYXRjaEZsZWV0Eh8ub3JnY3MuYXBpLnYxLldhdGNoRmxlZXRSZXF1ZXN0GiAub3JnY3MuYXBpLnYxLldhdGNoRmxlZXRSZXNwb25zZTABEk8KClNoYXJlUm9ib3QSHy5vcmdjcy5hcGkudjEuU2hhcmVSb2JvdFJlcXVlc3QaIC5vcmdjcy5hcGkudjEuU2hhcmVSb2JvdFJlc3BvbnNlElUKDFVuc2hhcmVSb2JvdBIhLm9yZ2NzLmFwaS52MS5VbnNoYXJlUm9ib3RSZXF1ZXN0GiIub3JnY3MuYXBpLnYxLlVuc2hhcmVSb2JvdFJlc3BvbnNlElgKDVRyYW5zZmVyUm9ib3QSIi5vcmdjcy5hcGkudjEuVHJhbnNmZXJSb2JvdFJlcXVlc3QaIy5vcmdjcy5hcGkudjEuVHJhbnNmZXJSb2JvdFJlc3BvbnNlElIKC1NldFJvYm90S2V5EiAub3JnY3MuYXBpLnYxLlNldFJvYm90S2V5UmVxdWVzdBohLm9yZ2NzLmFwaS52MS5TZXRSb2JvdEtleVJlc3BvbnNlElsKDlJldm9rZVJvYm90S2V5EiMub3JnY3MuYXBpLnYxLlJldm9rZVJvYm90S2V5UmVxdWVzdBokLm9yZ2NzLmFwaS52MS5SZXZva2VSb2JvdEtleVJlc3BvbnNlEm0KFENyZWF0ZUVucm9sbG1lbnRDb2RlEikub3JnY3MuYXBpLnYxLkNyZWF0ZUVucm9sbG1lbnRDb2RlUmVxdWVzdBoqLm9yZ2NzLmFwaS52MS5DcmVhdGVFbnJvbGxtZW50Q29kZVJlc3BvbnNlMlgKEUVucm9sbG1lbnRTZXJ2aWNlEkMKBkVucm9sbBIbLm9yZ2NzLmFwaS52MS5FbnJvbGxSZXF1ZXN0Ghwub3JnY3MuYXBpLnYxLkVucm9sbFJlc3BvbnNlYgZwcm90bzM", [file_google_protobuf_timestamp, file_orgcs_urp_v1_common, file_orgcs_api_v1_configuration, file_orgcs_urp_v1_identity]);
 
 /**
  * @generated from message orgcs.api.v1.RobotGrant
@@ -255,6 +257,96 @@ export const RevokeRobotKeyResponseSchema: GenMessage<RevokeRobotKeyResponse> = 
   messageDesc(file_orgcs_api_v1_fleet_service, 10);
 
 /**
+ * @generated from message orgcs.api.v1.CreateEnrollmentCodeRequest
+ */
+export type CreateEnrollmentCodeRequest = Message<"orgcs.api.v1.CreateEnrollmentCodeRequest"> & {
+  /**
+   * @generated from field: string robot_id = 1;
+   */
+  robotId: string;
+};
+
+/**
+ * Describes the message orgcs.api.v1.CreateEnrollmentCodeRequest.
+ * Use `create(CreateEnrollmentCodeRequestSchema)` to create a new message.
+ */
+export const CreateEnrollmentCodeRequestSchema: GenMessage<CreateEnrollmentCodeRequest> = /*@__PURE__*/
+  messageDesc(file_orgcs_api_v1_fleet_service, 11);
+
+/**
+ * @generated from message orgcs.api.v1.CreateEnrollmentCodeResponse
+ */
+export type CreateEnrollmentCodeResponse = Message<"orgcs.api.v1.CreateEnrollmentCodeResponse"> & {
+  /**
+   * @generated from field: string code = 1;
+   */
+  code: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp expires_at = 2;
+   */
+  expiresAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message orgcs.api.v1.CreateEnrollmentCodeResponse.
+ * Use `create(CreateEnrollmentCodeResponseSchema)` to create a new message.
+ */
+export const CreateEnrollmentCodeResponseSchema: GenMessage<CreateEnrollmentCodeResponse> = /*@__PURE__*/
+  messageDesc(file_orgcs_api_v1_fleet_service, 12);
+
+/**
+ * @generated from message orgcs.api.v1.EnrollRequest
+ */
+export type EnrollRequest = Message<"orgcs.api.v1.EnrollRequest"> & {
+  /**
+   * @generated from field: string code = 1;
+   */
+  code: string;
+
+  /**
+   * Generated locally by orgcs-edge; the private seed never leaves the robot.
+   *
+   * @generated from field: string public_nkey = 2;
+   */
+  publicNkey: string;
+};
+
+/**
+ * Describes the message orgcs.api.v1.EnrollRequest.
+ * Use `create(EnrollRequestSchema)` to create a new message.
+ */
+export const EnrollRequestSchema: GenMessage<EnrollRequest> = /*@__PURE__*/
+  messageDesc(file_orgcs_api_v1_fleet_service, 13);
+
+/**
+ * @generated from message orgcs.api.v1.EnrollResponse
+ */
+export type EnrollResponse = Message<"orgcs.api.v1.EnrollResponse"> & {
+  /**
+   * @generated from field: string robot_id = 1;
+   */
+  robotId: string;
+
+  /**
+   * @generated from field: repeated string nats_urls = 2;
+   */
+  natsUrls: string[];
+
+  /**
+   * @generated from field: string nats_ca_pem = 3;
+   */
+  natsCaPem: string;
+};
+
+/**
+ * Describes the message orgcs.api.v1.EnrollResponse.
+ * Use `create(EnrollResponseSchema)` to create a new message.
+ */
+export const EnrollResponseSchema: GenMessage<EnrollResponse> = /*@__PURE__*/
+  messageDesc(file_orgcs_api_v1_fleet_service, 14);
+
+/**
  * @generated from message orgcs.api.v1.Robot
  */
 export type Robot = Message<"orgcs.api.v1.Robot"> & {
@@ -370,7 +462,7 @@ export type Robot = Message<"orgcs.api.v1.Robot"> & {
  * Use `create(RobotSchema)` to create a new message.
  */
 export const RobotSchema: GenMessage<Robot> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_fleet_service, 11);
+  messageDesc(file_orgcs_api_v1_fleet_service, 15);
 
 /**
  * @generated from message orgcs.api.v1.ListRobotsRequest
@@ -399,7 +491,7 @@ export type ListRobotsRequest = Message<"orgcs.api.v1.ListRobotsRequest"> & {
  * Use `create(ListRobotsRequestSchema)` to create a new message.
  */
 export const ListRobotsRequestSchema: GenMessage<ListRobotsRequest> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_fleet_service, 12);
+  messageDesc(file_orgcs_api_v1_fleet_service, 16);
 
 /**
  * @generated from message orgcs.api.v1.ListRobotsResponse
@@ -416,7 +508,7 @@ export type ListRobotsResponse = Message<"orgcs.api.v1.ListRobotsResponse"> & {
  * Use `create(ListRobotsResponseSchema)` to create a new message.
  */
 export const ListRobotsResponseSchema: GenMessage<ListRobotsResponse> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_fleet_service, 13);
+  messageDesc(file_orgcs_api_v1_fleet_service, 17);
 
 /**
  * @generated from message orgcs.api.v1.GetRobotRequest
@@ -433,7 +525,7 @@ export type GetRobotRequest = Message<"orgcs.api.v1.GetRobotRequest"> & {
  * Use `create(GetRobotRequestSchema)` to create a new message.
  */
 export const GetRobotRequestSchema: GenMessage<GetRobotRequest> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_fleet_service, 14);
+  messageDesc(file_orgcs_api_v1_fleet_service, 18);
 
 /**
  * @generated from message orgcs.api.v1.GetRobotResponse
@@ -450,7 +542,7 @@ export type GetRobotResponse = Message<"orgcs.api.v1.GetRobotResponse"> & {
  * Use `create(GetRobotResponseSchema)` to create a new message.
  */
 export const GetRobotResponseSchema: GenMessage<GetRobotResponse> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_fleet_service, 15);
+  messageDesc(file_orgcs_api_v1_fleet_service, 19);
 
 /**
  * @generated from message orgcs.api.v1.RegisterRobotRequest
@@ -497,7 +589,7 @@ export type RegisterRobotRequest = Message<"orgcs.api.v1.RegisterRobotRequest"> 
  * Use `create(RegisterRobotRequestSchema)` to create a new message.
  */
 export const RegisterRobotRequestSchema: GenMessage<RegisterRobotRequest> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_fleet_service, 16);
+  messageDesc(file_orgcs_api_v1_fleet_service, 20);
 
 /**
  * @generated from message orgcs.api.v1.RegisterRobotResponse
@@ -514,7 +606,7 @@ export type RegisterRobotResponse = Message<"orgcs.api.v1.RegisterRobotResponse"
  * Use `create(RegisterRobotResponseSchema)` to create a new message.
  */
 export const RegisterRobotResponseSchema: GenMessage<RegisterRobotResponse> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_fleet_service, 17);
+  messageDesc(file_orgcs_api_v1_fleet_service, 21);
 
 /**
  * @generated from message orgcs.api.v1.UpdateRobotRequest
@@ -556,7 +648,7 @@ export type UpdateRobotRequest = Message<"orgcs.api.v1.UpdateRobotRequest"> & {
  * Use `create(UpdateRobotRequestSchema)` to create a new message.
  */
 export const UpdateRobotRequestSchema: GenMessage<UpdateRobotRequest> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_fleet_service, 18);
+  messageDesc(file_orgcs_api_v1_fleet_service, 22);
 
 /**
  * @generated from message orgcs.api.v1.UpdateRobotResponse
@@ -573,7 +665,7 @@ export type UpdateRobotResponse = Message<"orgcs.api.v1.UpdateRobotResponse"> & 
  * Use `create(UpdateRobotResponseSchema)` to create a new message.
  */
 export const UpdateRobotResponseSchema: GenMessage<UpdateRobotResponse> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_fleet_service, 19);
+  messageDesc(file_orgcs_api_v1_fleet_service, 23);
 
 /**
  * @generated from message orgcs.api.v1.SetRobotEnabledRequest
@@ -600,7 +692,7 @@ export type SetRobotEnabledRequest = Message<"orgcs.api.v1.SetRobotEnabledReques
  * Use `create(SetRobotEnabledRequestSchema)` to create a new message.
  */
 export const SetRobotEnabledRequestSchema: GenMessage<SetRobotEnabledRequest> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_fleet_service, 20);
+  messageDesc(file_orgcs_api_v1_fleet_service, 24);
 
 /**
  * @generated from message orgcs.api.v1.SetRobotEnabledResponse
@@ -617,7 +709,7 @@ export type SetRobotEnabledResponse = Message<"orgcs.api.v1.SetRobotEnabledRespo
  * Use `create(SetRobotEnabledResponseSchema)` to create a new message.
  */
 export const SetRobotEnabledResponseSchema: GenMessage<SetRobotEnabledResponse> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_fleet_service, 21);
+  messageDesc(file_orgcs_api_v1_fleet_service, 25);
 
 /**
  * @generated from message orgcs.api.v1.WatchFleetRequest
@@ -630,7 +722,7 @@ export type WatchFleetRequest = Message<"orgcs.api.v1.WatchFleetRequest"> & {
  * Use `create(WatchFleetRequestSchema)` to create a new message.
  */
 export const WatchFleetRequestSchema: GenMessage<WatchFleetRequest> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_fleet_service, 22);
+  messageDesc(file_orgcs_api_v1_fleet_service, 26);
 
 /**
  * @generated from message orgcs.api.v1.WatchFleetResponse
@@ -663,7 +755,7 @@ export type WatchFleetResponse = Message<"orgcs.api.v1.WatchFleetResponse"> & {
  * Use `create(WatchFleetResponseSchema)` to create a new message.
  */
 export const WatchFleetResponseSchema: GenMessage<WatchFleetResponse> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_fleet_service, 23);
+  messageDesc(file_orgcs_api_v1_fleet_service, 27);
 
 /**
  * Per-robot access granted by the owner.
@@ -737,6 +829,48 @@ export const ConnectivitySchema: GenEnum<Connectivity> = /*@__PURE__*/
  * @generated from service orgcs.api.v1.FleetService
  */
 export const FleetService: GenService<{
+  /**
+   * Versioned desired configuration only; no edge deployment or activation.
+   *
+   * @generated from rpc orgcs.api.v1.FleetService.GetRobotConfiguration
+   */
+  getRobotConfiguration: {
+    methodKind: "unary";
+    input: typeof GetRobotConfigurationRequestSchema;
+    output: typeof GetRobotConfigurationResponseSchema;
+  },
+  /**
+   * @generated from rpc orgcs.api.v1.FleetService.ValidateRobotConfiguration
+   */
+  validateRobotConfiguration: {
+    methodKind: "unary";
+    input: typeof ValidateRobotConfigurationRequestSchema;
+    output: typeof ValidateRobotConfigurationResponseSchema;
+  },
+  /**
+   * @generated from rpc orgcs.api.v1.FleetService.SaveRobotConfiguration
+   */
+  saveRobotConfiguration: {
+    methodKind: "unary";
+    input: typeof SaveRobotConfigurationRequestSchema;
+    output: typeof SaveRobotConfigurationResponseSchema;
+  },
+  /**
+   * @generated from rpc orgcs.api.v1.FleetService.ListRobotConfigurationRevisions
+   */
+  listRobotConfigurationRevisions: {
+    methodKind: "unary";
+    input: typeof ListRobotConfigurationRevisionsRequestSchema;
+    output: typeof ListRobotConfigurationRevisionsResponseSchema;
+  },
+  /**
+   * @generated from rpc orgcs.api.v1.FleetService.RestoreRobotConfiguration
+   */
+  restoreRobotConfiguration: {
+    methodKind: "unary";
+    input: typeof RestoreRobotConfigurationRequestSchema;
+    output: typeof RestoreRobotConfigurationResponseSchema;
+  },
   /**
    * @generated from rpc orgcs.api.v1.FleetService.ListRobots
    */
@@ -841,6 +975,33 @@ export const FleetService: GenService<{
     input: typeof RevokeRobotKeyRequestSchema;
     output: typeof RevokeRobotKeyResponseSchema;
   },
+  /**
+   * Owner: create a ten-minute, single-use code for robot-side enrollment.
+   *
+   * @generated from rpc orgcs.api.v1.FleetService.CreateEnrollmentCode
+   */
+  createEnrollmentCode: {
+    methodKind: "unary";
+    input: typeof CreateEnrollmentCodeRequestSchema;
+    output: typeof CreateEnrollmentCodeResponseSchema;
+  },
 }> = /*@__PURE__*/
   serviceDesc(file_orgcs_api_v1_fleet_service, 0);
+
+/**
+ * Public bootstrap service. Enroll is the only unauthenticated RPC.
+ *
+ * @generated from service orgcs.api.v1.EnrollmentService
+ */
+export const EnrollmentService: GenService<{
+  /**
+   * @generated from rpc orgcs.api.v1.EnrollmentService.Enroll
+   */
+  enroll: {
+    methodKind: "unary";
+    input: typeof EnrollRequestSchema;
+    output: typeof EnrollResponseSchema;
+  },
+}> = /*@__PURE__*/
+  serviceDesc(file_orgcs_api_v1_fleet_service, 1);
 

@@ -8,8 +8,12 @@ import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobu
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import type { Availability, DataQuality } from "../../urp/v1/common_pb";
+import { file_orgcs_urp_v1_common } from "../../urp/v1/common_pb";
 import type { HealthReport } from "../../urp/v1/health_pb";
 import { file_orgcs_urp_v1_health } from "../../urp/v1/health_pb";
+import type { LidarScan2D, LocalMap2D, Pose2D } from "../../urp/v1/sensor_pb";
+import { file_orgcs_urp_v1_sensor } from "../../urp/v1/sensor_pb";
 import type { RobotState } from "../../urp/v1/state_pb";
 import { file_orgcs_urp_v1_state } from "../../urp/v1/state_pb";
 import type { Message } from "@bufbuild/protobuf";
@@ -18,7 +22,227 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file orgcs/api/v1/telemetry_service.proto.
  */
 export const file_orgcs_api_v1_telemetry_service: GenFile = /*@__PURE__*/
-  fileDesc("CiRvcmdjcy9hcGkvdjEvdGVsZW1ldHJ5X3NlcnZpY2UucHJvdG8SDG9yZ2NzLmFwaS52MSK3AQoNU3RhdGVTbmFwc2hvdBIQCghyb2JvdF9pZBgBIAEoCRInCgVzdGF0ZRgCIAEoCzIYLm9yZ2NzLnVycC52MS5Sb2JvdFN0YXRlEioKCWZyZXNobmVzcxgDIAEoDjIXLm9yZ2NzLmFwaS52MS5GcmVzaG5lc3MSLwoLcmVjZWl2ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg4KBmFnZV9tcxgFIAEoAyJ/Cg5IZWFsdGhTbmFwc2hvdBIQCghyb2JvdF9pZBgBIAEoCRIqCgZoZWFsdGgYAiABKAsyGi5vcmdjcy51cnAudjEuSGVhbHRoUmVwb3J0Ei8KC3JlY2VpdmVkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCKFAQoPRnJlc2huZXNzQ2hhbmdlEhAKCHJvYm90X2lkGAEgASgJEioKCWZyZXNobmVzcxgCIAEoDjIXLm9yZ2NzLmFwaS52MS5GcmVzaG5lc3MSNAoQbGFzdF9yZWNlaXZlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiKwoWR2V0TGF0ZXN0U3RhdGVzUmVxdWVzdBIRCglyb2JvdF9pZHMYASADKAkiRgoXR2V0TGF0ZXN0U3RhdGVzUmVzcG9uc2USKwoGc3RhdGVzGAEgAygLMhsub3JnY3MuYXBpLnYxLlN0YXRlU25hcHNob3QiVwoVV2F0Y2hUZWxlbWV0cnlSZXF1ZXN0EhEKCXJvYm90X2lkcxgBIAMoCRITCgttYXhfcmF0ZV9oehgCIAEoARIWCg5pbmNsdWRlX2hlYWx0aBgDIAEoCCK0AQoWV2F0Y2hUZWxlbWV0cnlSZXNwb25zZRIsCgVzdGF0ZRgBIAEoCzIbLm9yZ2NzLmFwaS52MS5TdGF0ZVNuYXBzaG90SAASLgoGaGVhbHRoGAIgASgLMhwub3JnY3MuYXBpLnYxLkhlYWx0aFNuYXBzaG90SAASMgoJZnJlc2huZXNzGAMgASgLMh0ub3JnY3MuYXBpLnYxLkZyZXNobmVzc0NoYW5nZUgAQggKBnVwZGF0ZSL3AQoNSGlzdG9yeVNhbXBsZRIoCgR0aW1lGAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIUCgxsYXRpdHVkZV9kZWcYAiABKAESFQoNbG9uZ2l0dWRlX2RlZxgDIAEoARISCgphbHRpdHVkZV9tGAQgASgBEhMKC2hlYWRpbmdfZGVnGAUgASgBEhgKEGdyb3VuZF9zcGVlZF9tcHMYBiABKAESFwoPYmF0dGVyeV9wZXJjZW50GAcgASgBEgwKBG1vZGUYCCABKAkSDQoFYXJtZWQYCSABKAgSFgoOcG9zaXRpb25fdmFsaWQYCiABKAgikgEKFkdldFN0YXRlSGlzdG9yeVJlcXVlc3QSEAoIcm9ib3RfaWQYASABKAkSKQoFc3RhcnQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEicKA2VuZBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKbWF4X3BvaW50cxgEIAEoDSJcChdHZXRTdGF0ZUhpc3RvcnlSZXNwb25zZRIsCgdzYW1wbGVzGAEgAygLMhsub3JnY3MuYXBpLnYxLkhpc3RvcnlTYW1wbGUSEwoLZG93bnNhbXBsZWQYAiABKAgqZwoJRnJlc2huZXNzEhkKFUZSRVNITkVTU19VTlNQRUNJRklFRBAAEhMKD0ZSRVNITkVTU19GUkVTSBABEhMKD0ZSRVNITkVTU19TVEFMRRACEhUKEUZSRVNITkVTU19PRkZMSU5FEAMysQIKEFRlbGVtZXRyeVNlcnZpY2USXgoPR2V0TGF0ZXN0U3RhdGVzEiQub3JnY3MuYXBpLnYxLkdldExhdGVzdFN0YXRlc1JlcXVlc3QaJS5vcmdjcy5hcGkudjEuR2V0TGF0ZXN0U3RhdGVzUmVzcG9uc2USXQoOV2F0Y2hUZWxlbWV0cnkSIy5vcmdjcy5hcGkudjEuV2F0Y2hUZWxlbWV0cnlSZXF1ZXN0GiQub3JnY3MuYXBpLnYxLldhdGNoVGVsZW1ldHJ5UmVzcG9uc2UwARJeCg9HZXRTdGF0ZUhpc3RvcnkSJC5vcmdjcy5hcGkudjEuR2V0U3RhdGVIaXN0b3J5UmVxdWVzdBolLm9yZ2NzLmFwaS52MS5HZXRTdGF0ZUhpc3RvcnlSZXNwb25zZWIGcHJvdG8z", [file_google_protobuf_timestamp, file_orgcs_urp_v1_health, file_orgcs_urp_v1_state]);
+  fileDesc("CiRvcmdjcy9hcGkvdjEvdGVsZW1ldHJ5X3NlcnZpY2UucHJvdG8SDG9yZ2NzLmFwaS52MSJaCgpWZWhpY2xlTG9nEg4KBmxvZ19pZBgBIAEoDRISCgpzaXplX2J5dGVzGAIgASgEEigKBHRpbWUYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIioKFkxpc3RWZWhpY2xlTG9nc1JlcXVlc3QSEAoIcm9ib3RfaWQYASABKAkiZgoXTGlzdFZlaGljbGVMb2dzUmVzcG9uc2USJQoDbG9nGAIgASgLMhgub3JnY3MuYXBpLnYxLlZlaGljbGVMb2cSEAoIbnVtX2xvZ3MYAyABKA0SDAoEZG9uZRgEIAEoCEoECAEQAiJZCh5TdGFydFZlaGljbGVMb2dEb3dubG9hZFJlcXVlc3QSEAoIcm9ib3RfaWQYASABKAkSJQoDbG9nGAIgASgLMhgub3JnY3MuYXBpLnYxLlZlaGljbGVMb2ciNgofU3RhcnRWZWhpY2xlTG9nRG93bmxvYWRSZXNwb25zZRITCgtkb3dubG9hZF9pZBgBIAEoCSJHCh5XYXRjaFZlaGljbGVMb2dEb3dubG9hZFJlcXVlc3QSEAoIcm9ib3RfaWQYASABKAkSEwoLZG93bmxvYWRfaWQYAiABKAkiqAEKH1dhdGNoVmVoaWNsZUxvZ0Rvd25sb2FkUmVzcG9uc2USEwoLZG93bmxvYWRfaWQYASABKAkSNAoFc3RhdGUYAiABKA4yJS5vcmdjcy5hcGkudjEuVmVoaWNsZUxvZ0Rvd25sb2FkU3RhdGUSFgoOcmVjZWl2ZWRfYnl0ZXMYAyABKAQSEwoLdG90YWxfYnl0ZXMYBCABKAQSDQoFZXJyb3IYBSABKAkiQAoXR2V0VmVoaWNsZUxvZ1VybFJlcXVlc3QSEAoIcm9ib3RfaWQYASABKAkSEwoLZG93bmxvYWRfaWQYAiABKAkiaQoYR2V0VmVoaWNsZUxvZ1VybFJlc3BvbnNlEgsKA3VybBgBIAEoCRIuCgpleHBpcmVzX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCghmaWxlbmFtZRgDIAEoCSK3AQoNU3RhdGVTbmFwc2hvdBIQCghyb2JvdF9pZBgBIAEoCRInCgVzdGF0ZRgCIAEoCzIYLm9yZ2NzLnVycC52MS5Sb2JvdFN0YXRlEioKCWZyZXNobmVzcxgDIAEoDjIXLm9yZ2NzLmFwaS52MS5GcmVzaG5lc3MSLwoLcmVjZWl2ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg4KBmFnZV9tcxgFIAEoAyJ/Cg5IZWFsdGhTbmFwc2hvdBIQCghyb2JvdF9pZBgBIAEoCRIqCgZoZWFsdGgYAiABKAsyGi5vcmdjcy51cnAudjEuSGVhbHRoUmVwb3J0Ei8KC3JlY2VpdmVkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCKFAQoPRnJlc2huZXNzQ2hhbmdlEhAKCHJvYm90X2lkGAEgASgJEioKCWZyZXNobmVzcxgCIAEoDjIXLm9yZ2NzLmFwaS52MS5GcmVzaG5lc3MSNAoQbGFzdF9yZWNlaXZlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiKwoWR2V0TGF0ZXN0U3RhdGVzUmVxdWVzdBIRCglyb2JvdF9pZHMYASADKAkiRgoXR2V0TGF0ZXN0U3RhdGVzUmVzcG9uc2USKwoGc3RhdGVzGAEgAygLMhsub3JnY3MuYXBpLnYxLlN0YXRlU25hcHNob3QiVwoVV2F0Y2hUZWxlbWV0cnlSZXF1ZXN0EhEKCXJvYm90X2lkcxgBIAMoCRITCgttYXhfcmF0ZV9oehgCIAEoARIWCg5pbmNsdWRlX2hlYWx0aBgDIAEoCCK0AQoWV2F0Y2hUZWxlbWV0cnlSZXNwb25zZRIsCgVzdGF0ZRgBIAEoCzIbLm9yZ2NzLmFwaS52MS5TdGF0ZVNuYXBzaG90SAASLgoGaGVhbHRoGAIgASgLMhwub3JnY3MuYXBpLnYxLkhlYWx0aFNuYXBzaG90SAASMgoJZnJlc2huZXNzGAMgASgLMh0ub3JnY3MuYXBpLnYxLkZyZXNobmVzc0NoYW5nZUgAQggKBnVwZGF0ZSIlChFXYXRjaExpZGFyUmVxdWVzdBIQCghyb2JvdF9pZBgBIAEoCSIoChRXYXRjaExvY2FsTWFwUmVxdWVzdBIQCghyb2JvdF9pZBgBIAEoCSKBAQoVV2F0Y2hMb2NhbE1hcFJlc3BvbnNlEhAKCHJvYm90X2lkGAEgASgJEiUKA21hcBgCIAEoCzIYLm9yZ2NzLnVycC52MS5Mb2NhbE1hcDJEEi8KC3JlY2VpdmVkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCKAAQoSV2F0Y2hMaWRhclJlc3BvbnNlEhAKCHJvYm90X2lkGAEgASgJEicKBHNjYW4YAiABKAsyGS5vcmdjcy51cnAudjEuTGlkYXJTY2FuMkQSLwoLcmVjZWl2ZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIooDCg1IaXN0b3J5U2FtcGxlEigKBHRpbWUYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDGxhdGl0dWRlX2RlZxgCIAEoARIVCg1sb25naXR1ZGVfZGVnGAMgASgBEhIKCmFsdGl0dWRlX20YBCABKAESEwoLaGVhZGluZ19kZWcYBSABKAESHQoQZ3JvdW5kX3NwZWVkX21wcxgGIAEoAUgAiAEBEhcKD2JhdHRlcnlfcGVyY2VudBgHIAEoARIMCgRtb2RlGAggASgJEg0KBWFybWVkGAkgASgIEhYKDnBvc2l0aW9uX3ZhbGlkGAogASgIEjgKFGJhdHRlcnlfYXZhaWxhYmlsaXR5GAsgASgOMhoub3JnY3MudXJwLnYxLkF2YWlsYWJpbGl0eRIqCgdxdWFsaXR5GAwgASgOMhkub3JnY3MudXJwLnYxLkRhdGFRdWFsaXR5EhEKCXNpbXVsYXRlZBgNIAEoCEITChFfZ3JvdW5kX3NwZWVkX21wcyKSAQoWR2V0U3RhdGVIaXN0b3J5UmVxdWVzdBIQCghyb2JvdF9pZBgBIAEoCRIpCgVzdGFydBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASJwoDZW5kGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBISCgptYXhfcG9pbnRzGAQgASgNIlwKF0dldFN0YXRlSGlzdG9yeVJlc3BvbnNlEiwKB3NhbXBsZXMYASADKAsyGy5vcmdjcy5hcGkudjEuSGlzdG9yeVNhbXBsZRITCgtkb3duc2FtcGxlZBgCIAEoCCI4CgtUcmFuc2Zvcm0yRBILCgN4X20YASABKAESCwoDeV9tGAIgASgBEg8KB3lhd19yYWQYAyABKAEidgoVTWVyZ2VMb2NhbE1hcHNSZXF1ZXN0EhEKCXJvYm90X2lkcxgBIAMoCRIsCgRoaW50GAIgASgLMhkub3JnY3MuYXBpLnYxLlRyYW5zZm9ybTJESACIAQESEwoLcmVmaW5lX29ubHkYAyABKAhCBwoFX2hpbnQijAEKEFJvYm90SW5NZXJnZWRNYXASEAoIcm9ib3RfaWQYASABKAkSLAoJdHJhbnNmb3JtGAIgASgLMhkub3JnY3MuYXBpLnYxLlRyYW5zZm9ybTJEEiIKBHBvc2UYAyABKAsyFC5vcmdjcy51cnAudjEuUG9zZTJEEhQKDHNsYW1fc2Vzc2lvbhgEIAEoDSK1AQoWTWVyZ2VMb2NhbE1hcHNSZXNwb25zZRIoCgZtZXJnZWQYASABKAsyGC5vcmdjcy51cnAudjEuTG9jYWxNYXAyRBIuCgZyb2JvdHMYAiADKAsyHi5vcmdjcy5hcGkudjEuUm9ib3RJbk1lcmdlZE1hcBINCgVzY29yZRgDIAEoARIPCgdvdmVybGFwGAQgASgBEhAKCGFjY2VwdGVkGAUgASgIEg8KB21lc3NhZ2UYBiABKAkq6wEKF1ZlaGljbGVMb2dEb3dubG9hZFN0YXRlEioKJlZFSElDTEVfTE9HX0RPV05MT0FEX1NUQVRFX1VOU1BFQ0lGSUVEEAASKgomVkVISUNMRV9MT0dfRE9XTkxPQURfU1RBVEVfRE9XTkxPQURJTkcQARInCiNWRUhJQ0xFX0xPR19ET1dOTE9BRF9TVEFURV9DT01QTEVURRACEiUKIVZFSElDTEVfTE9HX0RPV05MT0FEX1NUQVRFX0ZBSUxFRBADEigKJFZFSElDTEVfTE9HX0RPV05MT0FEX1NUQVRFX0NBTkNFTExFRBAEKmcKCUZyZXNobmVzcxIZChVGUkVTSE5FU1NfVU5TUEVDSUZJRUQQABITCg9GUkVTSE5FU1NfRlJFU0gQARITCg9GUkVTSE5FU1NfU1RBTEUQAhIVChFGUkVTSE5FU1NfT0ZGTElORRADMvQHChBUZWxlbWV0cnlTZXJ2aWNlEl4KD0dldExhdGVzdFN0YXRlcxIkLm9yZ2NzLmFwaS52MS5HZXRMYXRlc3RTdGF0ZXNSZXF1ZXN0GiUub3JnY3MuYXBpLnYxLkdldExhdGVzdFN0YXRlc1Jlc3BvbnNlEl0KDldhdGNoVGVsZW1ldHJ5EiMub3JnY3MuYXBpLnYxLldhdGNoVGVsZW1ldHJ5UmVxdWVzdBokLm9yZ2NzLmFwaS52MS5XYXRjaFRlbGVtZXRyeVJlc3BvbnNlMAESUQoKV2F0Y2hMaWRhchIfLm9yZ2NzLmFwaS52MS5XYXRjaExpZGFyUmVxdWVzdBogLm9yZ2NzLmFwaS52MS5XYXRjaExpZGFyUmVzcG9uc2UwARJaCg1XYXRjaExvY2FsTWFwEiIub3JnY3MuYXBpLnYxLldhdGNoTG9jYWxNYXBSZXF1ZXN0GiMub3JnY3MuYXBpLnYxLldhdGNoTG9jYWxNYXBSZXNwb25zZTABElsKDk1lcmdlTG9jYWxNYXBzEiMub3JnY3MuYXBpLnYxLk1lcmdlTG9jYWxNYXBzUmVxdWVzdBokLm9yZ2NzLmFwaS52MS5NZXJnZUxvY2FsTWFwc1Jlc3BvbnNlEl4KD0dldFN0YXRlSGlzdG9yeRIkLm9yZ2NzLmFwaS52MS5HZXRTdGF0ZUhpc3RvcnlSZXF1ZXN0GiUub3JnY3MuYXBpLnYxLkdldFN0YXRlSGlzdG9yeVJlc3BvbnNlEmAKD0xpc3RWZWhpY2xlTG9ncxIkLm9yZ2NzLmFwaS52MS5MaXN0VmVoaWNsZUxvZ3NSZXF1ZXN0GiUub3JnY3MuYXBpLnYxLkxpc3RWZWhpY2xlTG9nc1Jlc3BvbnNlMAESdgoXU3RhcnRWZWhpY2xlTG9nRG93bmxvYWQSLC5vcmdjcy5hcGkudjEuU3RhcnRWZWhpY2xlTG9nRG93bmxvYWRSZXF1ZXN0Gi0ub3JnY3MuYXBpLnYxLlN0YXJ0VmVoaWNsZUxvZ0Rvd25sb2FkUmVzcG9uc2USeAoXV2F0Y2hWZWhpY2xlTG9nRG93bmxvYWQSLC5vcmdjcy5hcGkudjEuV2F0Y2hWZWhpY2xlTG9nRG93bmxvYWRSZXF1ZXN0Gi0ub3JnY3MuYXBpLnYxLldhdGNoVmVoaWNsZUxvZ0Rvd25sb2FkUmVzcG9uc2UwARJhChBHZXRWZWhpY2xlTG9nVXJsEiUub3JnY3MuYXBpLnYxLkdldFZlaGljbGVMb2dVcmxSZXF1ZXN0GiYub3JnY3MuYXBpLnYxLkdldFZlaGljbGVMb2dVcmxSZXNwb25zZWIGcHJvdG8z", [file_google_protobuf_timestamp, file_orgcs_urp_v1_common, file_orgcs_urp_v1_health, file_orgcs_urp_v1_sensor, file_orgcs_urp_v1_state]);
+
+/**
+ * @generated from message orgcs.api.v1.VehicleLog
+ */
+export type VehicleLog = Message<"orgcs.api.v1.VehicleLog"> & {
+  /**
+   * @generated from field: uint32 log_id = 1;
+   */
+  logId: number;
+
+  /**
+   * @generated from field: uint64 size_bytes = 2;
+   */
+  sizeBytes: bigint;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp time = 3;
+   */
+  time?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message orgcs.api.v1.VehicleLog.
+ * Use `create(VehicleLogSchema)` to create a new message.
+ */
+export const VehicleLogSchema: GenMessage<VehicleLog> = /*@__PURE__*/
+  messageDesc(file_orgcs_api_v1_telemetry_service, 0);
+
+/**
+ * @generated from message orgcs.api.v1.ListVehicleLogsRequest
+ */
+export type ListVehicleLogsRequest = Message<"orgcs.api.v1.ListVehicleLogsRequest"> & {
+  /**
+   * @generated from field: string robot_id = 1;
+   */
+  robotId: string;
+};
+
+/**
+ * Describes the message orgcs.api.v1.ListVehicleLogsRequest.
+ * Use `create(ListVehicleLogsRequestSchema)` to create a new message.
+ */
+export const ListVehicleLogsRequestSchema: GenMessage<ListVehicleLogsRequest> = /*@__PURE__*/
+  messageDesc(file_orgcs_api_v1_telemetry_service, 1);
+
+/**
+ * One streamed message: an entry, or none on the final done message.
+ *
+ * @generated from message orgcs.api.v1.ListVehicleLogsResponse
+ */
+export type ListVehicleLogsResponse = Message<"orgcs.api.v1.ListVehicleLogsResponse"> & {
+  /**
+   * @generated from field: orgcs.api.v1.VehicleLog log = 2;
+   */
+  log?: VehicleLog | undefined;
+
+  /**
+   * @generated from field: uint32 num_logs = 3;
+   */
+  numLogs: number;
+
+  /**
+   * @generated from field: bool done = 4;
+   */
+  done: boolean;
+};
+
+/**
+ * Describes the message orgcs.api.v1.ListVehicleLogsResponse.
+ * Use `create(ListVehicleLogsResponseSchema)` to create a new message.
+ */
+export const ListVehicleLogsResponseSchema: GenMessage<ListVehicleLogsResponse> = /*@__PURE__*/
+  messageDesc(file_orgcs_api_v1_telemetry_service, 2);
+
+/**
+ * @generated from message orgcs.api.v1.StartVehicleLogDownloadRequest
+ */
+export type StartVehicleLogDownloadRequest = Message<"orgcs.api.v1.StartVehicleLogDownloadRequest"> & {
+  /**
+   * @generated from field: string robot_id = 1;
+   */
+  robotId: string;
+
+  /**
+   * @generated from field: orgcs.api.v1.VehicleLog log = 2;
+   */
+  log?: VehicleLog | undefined;
+};
+
+/**
+ * Describes the message orgcs.api.v1.StartVehicleLogDownloadRequest.
+ * Use `create(StartVehicleLogDownloadRequestSchema)` to create a new message.
+ */
+export const StartVehicleLogDownloadRequestSchema: GenMessage<StartVehicleLogDownloadRequest> = /*@__PURE__*/
+  messageDesc(file_orgcs_api_v1_telemetry_service, 3);
+
+/**
+ * @generated from message orgcs.api.v1.StartVehicleLogDownloadResponse
+ */
+export type StartVehicleLogDownloadResponse = Message<"orgcs.api.v1.StartVehicleLogDownloadResponse"> & {
+  /**
+   * @generated from field: string download_id = 1;
+   */
+  downloadId: string;
+};
+
+/**
+ * Describes the message orgcs.api.v1.StartVehicleLogDownloadResponse.
+ * Use `create(StartVehicleLogDownloadResponseSchema)` to create a new message.
+ */
+export const StartVehicleLogDownloadResponseSchema: GenMessage<StartVehicleLogDownloadResponse> = /*@__PURE__*/
+  messageDesc(file_orgcs_api_v1_telemetry_service, 4);
+
+/**
+ * @generated from message orgcs.api.v1.WatchVehicleLogDownloadRequest
+ */
+export type WatchVehicleLogDownloadRequest = Message<"orgcs.api.v1.WatchVehicleLogDownloadRequest"> & {
+  /**
+   * @generated from field: string robot_id = 1;
+   */
+  robotId: string;
+
+  /**
+   * @generated from field: string download_id = 2;
+   */
+  downloadId: string;
+};
+
+/**
+ * Describes the message orgcs.api.v1.WatchVehicleLogDownloadRequest.
+ * Use `create(WatchVehicleLogDownloadRequestSchema)` to create a new message.
+ */
+export const WatchVehicleLogDownloadRequestSchema: GenMessage<WatchVehicleLogDownloadRequest> = /*@__PURE__*/
+  messageDesc(file_orgcs_api_v1_telemetry_service, 5);
+
+/**
+ * @generated from message orgcs.api.v1.WatchVehicleLogDownloadResponse
+ */
+export type WatchVehicleLogDownloadResponse = Message<"orgcs.api.v1.WatchVehicleLogDownloadResponse"> & {
+  /**
+   * @generated from field: string download_id = 1;
+   */
+  downloadId: string;
+
+  /**
+   * @generated from field: orgcs.api.v1.VehicleLogDownloadState state = 2;
+   */
+  state: VehicleLogDownloadState;
+
+  /**
+   * @generated from field: uint64 received_bytes = 3;
+   */
+  receivedBytes: bigint;
+
+  /**
+   * @generated from field: uint64 total_bytes = 4;
+   */
+  totalBytes: bigint;
+
+  /**
+   * @generated from field: string error = 5;
+   */
+  error: string;
+};
+
+/**
+ * Describes the message orgcs.api.v1.WatchVehicleLogDownloadResponse.
+ * Use `create(WatchVehicleLogDownloadResponseSchema)` to create a new message.
+ */
+export const WatchVehicleLogDownloadResponseSchema: GenMessage<WatchVehicleLogDownloadResponse> = /*@__PURE__*/
+  messageDesc(file_orgcs_api_v1_telemetry_service, 6);
+
+/**
+ * @generated from message orgcs.api.v1.GetVehicleLogUrlRequest
+ */
+export type GetVehicleLogUrlRequest = Message<"orgcs.api.v1.GetVehicleLogUrlRequest"> & {
+  /**
+   * @generated from field: string robot_id = 1;
+   */
+  robotId: string;
+
+  /**
+   * @generated from field: string download_id = 2;
+   */
+  downloadId: string;
+};
+
+/**
+ * Describes the message orgcs.api.v1.GetVehicleLogUrlRequest.
+ * Use `create(GetVehicleLogUrlRequestSchema)` to create a new message.
+ */
+export const GetVehicleLogUrlRequestSchema: GenMessage<GetVehicleLogUrlRequest> = /*@__PURE__*/
+  messageDesc(file_orgcs_api_v1_telemetry_service, 7);
+
+/**
+ * @generated from message orgcs.api.v1.GetVehicleLogUrlResponse
+ */
+export type GetVehicleLogUrlResponse = Message<"orgcs.api.v1.GetVehicleLogUrlResponse"> & {
+  /**
+   * @generated from field: string url = 1;
+   */
+  url: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp expires_at = 2;
+   */
+  expiresAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: string filename = 3;
+   */
+  filename: string;
+};
+
+/**
+ * Describes the message orgcs.api.v1.GetVehicleLogUrlResponse.
+ * Use `create(GetVehicleLogUrlResponseSchema)` to create a new message.
+ */
+export const GetVehicleLogUrlResponseSchema: GenMessage<GetVehicleLogUrlResponse> = /*@__PURE__*/
+  messageDesc(file_orgcs_api_v1_telemetry_service, 8);
 
 /**
  * @generated from message orgcs.api.v1.StateSnapshot
@@ -57,7 +281,7 @@ export type StateSnapshot = Message<"orgcs.api.v1.StateSnapshot"> & {
  * Use `create(StateSnapshotSchema)` to create a new message.
  */
 export const StateSnapshotSchema: GenMessage<StateSnapshot> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_telemetry_service, 0);
+  messageDesc(file_orgcs_api_v1_telemetry_service, 9);
 
 /**
  * @generated from message orgcs.api.v1.HealthSnapshot
@@ -84,7 +308,7 @@ export type HealthSnapshot = Message<"orgcs.api.v1.HealthSnapshot"> & {
  * Use `create(HealthSnapshotSchema)` to create a new message.
  */
 export const HealthSnapshotSchema: GenMessage<HealthSnapshot> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_telemetry_service, 1);
+  messageDesc(file_orgcs_api_v1_telemetry_service, 10);
 
 /**
  * @generated from message orgcs.api.v1.FreshnessChange
@@ -111,7 +335,7 @@ export type FreshnessChange = Message<"orgcs.api.v1.FreshnessChange"> & {
  * Use `create(FreshnessChangeSchema)` to create a new message.
  */
 export const FreshnessChangeSchema: GenMessage<FreshnessChange> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_telemetry_service, 2);
+  messageDesc(file_orgcs_api_v1_telemetry_service, 11);
 
 /**
  * @generated from message orgcs.api.v1.GetLatestStatesRequest
@@ -130,7 +354,7 @@ export type GetLatestStatesRequest = Message<"orgcs.api.v1.GetLatestStatesReques
  * Use `create(GetLatestStatesRequestSchema)` to create a new message.
  */
 export const GetLatestStatesRequestSchema: GenMessage<GetLatestStatesRequest> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_telemetry_service, 3);
+  messageDesc(file_orgcs_api_v1_telemetry_service, 12);
 
 /**
  * @generated from message orgcs.api.v1.GetLatestStatesResponse
@@ -147,7 +371,7 @@ export type GetLatestStatesResponse = Message<"orgcs.api.v1.GetLatestStatesRespo
  * Use `create(GetLatestStatesResponseSchema)` to create a new message.
  */
 export const GetLatestStatesResponseSchema: GenMessage<GetLatestStatesResponse> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_telemetry_service, 4);
+  messageDesc(file_orgcs_api_v1_telemetry_service, 13);
 
 /**
  * @generated from message orgcs.api.v1.WatchTelemetryRequest
@@ -176,7 +400,7 @@ export type WatchTelemetryRequest = Message<"orgcs.api.v1.WatchTelemetryRequest"
  * Use `create(WatchTelemetryRequestSchema)` to create a new message.
  */
 export const WatchTelemetryRequestSchema: GenMessage<WatchTelemetryRequest> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_telemetry_service, 5);
+  messageDesc(file_orgcs_api_v1_telemetry_service, 14);
 
 /**
  * @generated from message orgcs.api.v1.WatchTelemetryResponse
@@ -211,7 +435,95 @@ export type WatchTelemetryResponse = Message<"orgcs.api.v1.WatchTelemetryRespons
  * Use `create(WatchTelemetryResponseSchema)` to create a new message.
  */
 export const WatchTelemetryResponseSchema: GenMessage<WatchTelemetryResponse> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_telemetry_service, 6);
+  messageDesc(file_orgcs_api_v1_telemetry_service, 15);
+
+/**
+ * @generated from message orgcs.api.v1.WatchLidarRequest
+ */
+export type WatchLidarRequest = Message<"orgcs.api.v1.WatchLidarRequest"> & {
+  /**
+   * @generated from field: string robot_id = 1;
+   */
+  robotId: string;
+};
+
+/**
+ * Describes the message orgcs.api.v1.WatchLidarRequest.
+ * Use `create(WatchLidarRequestSchema)` to create a new message.
+ */
+export const WatchLidarRequestSchema: GenMessage<WatchLidarRequest> = /*@__PURE__*/
+  messageDesc(file_orgcs_api_v1_telemetry_service, 16);
+
+/**
+ * @generated from message orgcs.api.v1.WatchLocalMapRequest
+ */
+export type WatchLocalMapRequest = Message<"orgcs.api.v1.WatchLocalMapRequest"> & {
+  /**
+   * @generated from field: string robot_id = 1;
+   */
+  robotId: string;
+};
+
+/**
+ * Describes the message orgcs.api.v1.WatchLocalMapRequest.
+ * Use `create(WatchLocalMapRequestSchema)` to create a new message.
+ */
+export const WatchLocalMapRequestSchema: GenMessage<WatchLocalMapRequest> = /*@__PURE__*/
+  messageDesc(file_orgcs_api_v1_telemetry_service, 17);
+
+/**
+ * @generated from message orgcs.api.v1.WatchLocalMapResponse
+ */
+export type WatchLocalMapResponse = Message<"orgcs.api.v1.WatchLocalMapResponse"> & {
+  /**
+   * @generated from field: string robot_id = 1;
+   */
+  robotId: string;
+
+  /**
+   * @generated from field: orgcs.urp.v1.LocalMap2D map = 2;
+   */
+  map?: LocalMap2D | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp received_at = 3;
+   */
+  receivedAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message orgcs.api.v1.WatchLocalMapResponse.
+ * Use `create(WatchLocalMapResponseSchema)` to create a new message.
+ */
+export const WatchLocalMapResponseSchema: GenMessage<WatchLocalMapResponse> = /*@__PURE__*/
+  messageDesc(file_orgcs_api_v1_telemetry_service, 18);
+
+/**
+ * @generated from message orgcs.api.v1.WatchLidarResponse
+ */
+export type WatchLidarResponse = Message<"orgcs.api.v1.WatchLidarResponse"> & {
+  /**
+   * @generated from field: string robot_id = 1;
+   */
+  robotId: string;
+
+  /**
+   * @generated from field: orgcs.urp.v1.LidarScan2D scan = 2;
+   */
+  scan?: LidarScan2D | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp received_at = 3;
+   */
+  receivedAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message orgcs.api.v1.WatchLidarResponse.
+ * Use `create(WatchLidarResponseSchema)` to create a new message.
+ */
+export const WatchLidarResponseSchema: GenMessage<WatchLidarResponse> = /*@__PURE__*/
+  messageDesc(file_orgcs_api_v1_telemetry_service, 19);
 
 /**
  * @generated from message orgcs.api.v1.HistorySample
@@ -243,9 +555,9 @@ export type HistorySample = Message<"orgcs.api.v1.HistorySample"> & {
   headingDeg: number;
 
   /**
-   * @generated from field: double ground_speed_mps = 6;
+   * @generated from field: optional double ground_speed_mps = 6;
    */
-  groundSpeedMps: number;
+  groundSpeedMps?: number | undefined;
 
   /**
    * @generated from field: double battery_percent = 7;
@@ -266,6 +578,23 @@ export type HistorySample = Message<"orgcs.api.v1.HistorySample"> & {
    * @generated from field: bool position_valid = 10;
    */
   positionValid: boolean;
+
+  /**
+   * Older samples have UNSPECIFIED metadata; never treat their defaults as measured.
+   *
+   * @generated from field: orgcs.urp.v1.Availability battery_availability = 11;
+   */
+  batteryAvailability: Availability;
+
+  /**
+   * @generated from field: orgcs.urp.v1.DataQuality quality = 12;
+   */
+  quality: DataQuality;
+
+  /**
+   * @generated from field: bool simulated = 13;
+   */
+  simulated: boolean;
 };
 
 /**
@@ -273,7 +602,7 @@ export type HistorySample = Message<"orgcs.api.v1.HistorySample"> & {
  * Use `create(HistorySampleSchema)` to create a new message.
  */
 export const HistorySampleSchema: GenMessage<HistorySample> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_telemetry_service, 7);
+  messageDesc(file_orgcs_api_v1_telemetry_service, 20);
 
 /**
  * @generated from message orgcs.api.v1.GetStateHistoryRequest
@@ -307,7 +636,7 @@ export type GetStateHistoryRequest = Message<"orgcs.api.v1.GetStateHistoryReques
  * Use `create(GetStateHistoryRequestSchema)` to create a new message.
  */
 export const GetStateHistoryRequestSchema: GenMessage<GetStateHistoryRequest> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_telemetry_service, 8);
+  messageDesc(file_orgcs_api_v1_telemetry_service, 21);
 
 /**
  * @generated from message orgcs.api.v1.GetStateHistoryResponse
@@ -331,7 +660,192 @@ export type GetStateHistoryResponse = Message<"orgcs.api.v1.GetStateHistoryRespo
  * Use `create(GetStateHistoryResponseSchema)` to create a new message.
  */
 export const GetStateHistoryResponseSchema: GenMessage<GetStateHistoryResponse> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_telemetry_service, 9);
+  messageDesc(file_orgcs_api_v1_telemetry_service, 22);
+
+/**
+ * @generated from message orgcs.api.v1.Transform2D
+ */
+export type Transform2D = Message<"orgcs.api.v1.Transform2D"> & {
+  /**
+   * @generated from field: double x_m = 1;
+   */
+  xM: number;
+
+  /**
+   * @generated from field: double y_m = 2;
+   */
+  yM: number;
+
+  /**
+   * @generated from field: double yaw_rad = 3;
+   */
+  yawRad: number;
+};
+
+/**
+ * Describes the message orgcs.api.v1.Transform2D.
+ * Use `create(Transform2DSchema)` to create a new message.
+ */
+export const Transform2DSchema: GenMessage<Transform2D> = /*@__PURE__*/
+  messageDesc(file_orgcs_api_v1_telemetry_service, 23);
+
+/**
+ * @generated from message orgcs.api.v1.MergeLocalMapsRequest
+ */
+export type MergeLocalMapsRequest = Message<"orgcs.api.v1.MergeLocalMapsRequest"> & {
+  /**
+   * Two robots for now; the first one's map frame is the merged frame.
+   *
+   * @generated from field: repeated string robot_ids = 1;
+   */
+  robotIds: string[];
+
+  /**
+   * Optional operator guess (or a previously accepted result) for robot_ids[1]'s map frame
+   * expressed in robot_ids[0]'s map frame.
+   *
+   * @generated from field: optional orgcs.api.v1.Transform2D hint = 2;
+   */
+  hint?: Transform2D | undefined;
+
+  /**
+   * Search only near the hint (refinement as the maps grow), not the whole space.
+   *
+   * @generated from field: bool refine_only = 3;
+   */
+  refineOnly: boolean;
+};
+
+/**
+ * Describes the message orgcs.api.v1.MergeLocalMapsRequest.
+ * Use `create(MergeLocalMapsRequestSchema)` to create a new message.
+ */
+export const MergeLocalMapsRequestSchema: GenMessage<MergeLocalMapsRequest> = /*@__PURE__*/
+  messageDesc(file_orgcs_api_v1_telemetry_service, 24);
+
+/**
+ * @generated from message orgcs.api.v1.RobotInMergedMap
+ */
+export type RobotInMergedMap = Message<"orgcs.api.v1.RobotInMergedMap"> & {
+  /**
+   * @generated from field: string robot_id = 1;
+   */
+  robotId: string;
+
+  /**
+   * This robot's map frame in the merged frame (identity for the first robot).
+   *
+   * @generated from field: orgcs.api.v1.Transform2D transform = 2;
+   */
+  transform?: Transform2D | undefined;
+
+  /**
+   * Its latest pose in the merged frame.
+   *
+   * @generated from field: orgcs.urp.v1.Pose2D pose = 3;
+   */
+  pose?: Pose2D | undefined;
+
+  /**
+   * SLAM session of the grid used (LocalMap2D.slam_session), for SetFrameAlignmentCommand.
+   *
+   * @generated from field: uint32 slam_session = 4;
+   */
+  slamSession: number;
+};
+
+/**
+ * Describes the message orgcs.api.v1.RobotInMergedMap.
+ * Use `create(RobotInMergedMapSchema)` to create a new message.
+ */
+export const RobotInMergedMapSchema: GenMessage<RobotInMergedMap> = /*@__PURE__*/
+  messageDesc(file_orgcs_api_v1_telemetry_service, 25);
+
+/**
+ * @generated from message orgcs.api.v1.MergeLocalMapsResponse
+ */
+export type MergeLocalMapsResponse = Message<"orgcs.api.v1.MergeLocalMapsResponse"> & {
+  /**
+   * In robot_ids[0]'s map frame; pose and map_seq unset.
+   *
+   * @generated from field: orgcs.urp.v1.LocalMap2D merged = 1;
+   */
+  merged?: LocalMap2D | undefined;
+
+  /**
+   * @generated from field: repeated orgcs.api.v1.RobotInMergedMap robots = 2;
+   */
+  robots: RobotInMergedMap[];
+
+  /**
+   * 0..1: how well the overlapping walls agree.
+   *
+   * @generated from field: double score = 3;
+   */
+  score: number;
+
+  /**
+   * 0..1: share of the smaller map's known cells that fall on the other map's known cells.
+   *
+   * @generated from field: double overlap = 4;
+   */
+  overlap: number;
+
+  /**
+   * score and overlap above the acceptance thresholds; otherwise show it as a suggestion only.
+   *
+   * @generated from field: bool accepted = 5;
+   */
+  accepted: boolean;
+
+  /**
+   * @generated from field: string message = 6;
+   */
+  message: string;
+};
+
+/**
+ * Describes the message orgcs.api.v1.MergeLocalMapsResponse.
+ * Use `create(MergeLocalMapsResponseSchema)` to create a new message.
+ */
+export const MergeLocalMapsResponseSchema: GenMessage<MergeLocalMapsResponse> = /*@__PURE__*/
+  messageDesc(file_orgcs_api_v1_telemetry_service, 26);
+
+/**
+ * @generated from enum orgcs.api.v1.VehicleLogDownloadState
+ */
+export enum VehicleLogDownloadState {
+  /**
+   * @generated from enum value: VEHICLE_LOG_DOWNLOAD_STATE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: VEHICLE_LOG_DOWNLOAD_STATE_DOWNLOADING = 1;
+   */
+  DOWNLOADING = 1,
+
+  /**
+   * @generated from enum value: VEHICLE_LOG_DOWNLOAD_STATE_COMPLETE = 2;
+   */
+  COMPLETE = 2,
+
+  /**
+   * @generated from enum value: VEHICLE_LOG_DOWNLOAD_STATE_FAILED = 3;
+   */
+  FAILED = 3,
+
+  /**
+   * @generated from enum value: VEHICLE_LOG_DOWNLOAD_STATE_CANCELLED = 4;
+   */
+  CANCELLED = 4,
+}
+
+/**
+ * Describes the enum orgcs.api.v1.VehicleLogDownloadState.
+ */
+export const VehicleLogDownloadStateSchema: GenEnum<VehicleLogDownloadState> = /*@__PURE__*/
+  enumDesc(file_orgcs_api_v1_telemetry_service, 0);
 
 /**
  * @generated from enum orgcs.api.v1.Freshness
@@ -364,7 +878,7 @@ export enum Freshness {
  * Describes the enum orgcs.api.v1.Freshness.
  */
 export const FreshnessSchema: GenEnum<Freshness> = /*@__PURE__*/
-  enumDesc(file_orgcs_api_v1_telemetry_service, 0);
+  enumDesc(file_orgcs_api_v1_telemetry_service, 1);
 
 /**
  * @generated from service orgcs.api.v1.TelemetryService
@@ -391,12 +905,73 @@ export const TelemetryService: GenService<{
     output: typeof WatchTelemetryResponseSchema;
   },
   /**
+   * @generated from rpc orgcs.api.v1.TelemetryService.WatchLidar
+   */
+  watchLidar: {
+    methodKind: "server_streaming";
+    input: typeof WatchLidarRequestSchema;
+    output: typeof WatchLidarResponseSchema;
+  },
+  /**
+   * The robot's SLAM occupancy grid and pose (indoor / no-GPS map). Starts with the latest grid.
+   *
+   * @generated from rpc orgcs.api.v1.TelemetryService.WatchLocalMap
+   */
+  watchLocalMap: {
+    methodKind: "server_streaming";
+    input: typeof WatchLocalMapRequestSchema;
+    output: typeof WatchLocalMapResponseSchema;
+  },
+  /**
+   * Merges the latest SLAM grids of several robots into robot_ids[0]'s map frame by matching
+   * the parts both have seen (occupancy-grid registration). Read-only: nothing is sent to robots.
+   *
+   * @generated from rpc orgcs.api.v1.TelemetryService.MergeLocalMaps
+   */
+  mergeLocalMaps: {
+    methodKind: "unary";
+    input: typeof MergeLocalMapsRequestSchema;
+    output: typeof MergeLocalMapsResponseSchema;
+  },
+  /**
    * @generated from rpc orgcs.api.v1.TelemetryService.GetStateHistory
    */
   getStateHistory: {
     methodKind: "unary";
     input: typeof GetStateHistoryRequestSchema;
     output: typeof GetStateHistoryResponseSchema;
+  },
+  /**
+   * @generated from rpc orgcs.api.v1.TelemetryService.ListVehicleLogs
+   */
+  listVehicleLogs: {
+    methodKind: "server_streaming";
+    input: typeof ListVehicleLogsRequestSchema;
+    output: typeof ListVehicleLogsResponseSchema;
+  },
+  /**
+   * @generated from rpc orgcs.api.v1.TelemetryService.StartVehicleLogDownload
+   */
+  startVehicleLogDownload: {
+    methodKind: "unary";
+    input: typeof StartVehicleLogDownloadRequestSchema;
+    output: typeof StartVehicleLogDownloadResponseSchema;
+  },
+  /**
+   * @generated from rpc orgcs.api.v1.TelemetryService.WatchVehicleLogDownload
+   */
+  watchVehicleLogDownload: {
+    methodKind: "server_streaming";
+    input: typeof WatchVehicleLogDownloadRequestSchema;
+    output: typeof WatchVehicleLogDownloadResponseSchema;
+  },
+  /**
+   * @generated from rpc orgcs.api.v1.TelemetryService.GetVehicleLogUrl
+   */
+  getVehicleLogUrl: {
+    methodKind: "unary";
+    input: typeof GetVehicleLogUrlRequestSchema;
+    output: typeof GetVehicleLogUrlResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_orgcs_api_v1_telemetry_service, 0);

@@ -14,7 +14,101 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file orgcs/api/v1/user_service.proto.
  */
 export const file_orgcs_api_v1_user_service: GenFile = /*@__PURE__*/
-  fileDesc("Ch9vcmdjcy9hcGkvdjEvdXNlcl9zZXJ2aWNlLnByb3RvEgxvcmdjcy5hcGkudjEihAIKFFBhc3N3b3JkUmVzZXRSZXF1ZXN0EhIKCnJlcXVlc3RfaWQYASABKAkSEAoIdXNlcm5hbWUYAiABKAkSDQoFZW1haWwYAyABKAkSMAoMcmVxdWVzdGVkX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIxCgZzdGF0dXMYBSABKA4yIS5vcmdjcy5hcGkudjEuUGFzc3dvcmRSZXNldFN0YXR1cxISCgpkZWNpZGVkX2J5GAYgASgJEi4KCmRlY2lkZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg4KBnJlYXNvbhgIIAEoCSIvChtSZXF1ZXN0UGFzc3dvcmRSZXNldFJlcXVlc3QSEAoIdXNlcm5hbWUYASABKAkiHgocUmVxdWVzdFBhc3N3b3JkUmVzZXRSZXNwb25zZSI7CiBMaXN0UGFzc3dvcmRSZXNldFJlcXVlc3RzUmVxdWVzdBIXCg9pbmNsdWRlX2RlY2lkZWQYASABKAgiWQohTGlzdFBhc3N3b3JkUmVzZXRSZXF1ZXN0c1Jlc3BvbnNlEjQKCHJlcXVlc3RzGAEgAygLMiIub3JnY3MuYXBpLnYxLlBhc3N3b3JkUmVzZXRSZXF1ZXN0IlEKGkRlY2lkZVBhc3N3b3JkUmVzZXRSZXF1ZXN0EhIKCnJlcXVlc3RfaWQYASABKAkSDwoHYXBwcm92ZRgCIAEoCBIOCgZyZWFzb24YAyABKAkiUgobRGVjaWRlUGFzc3dvcmRSZXNldFJlc3BvbnNlEjMKB3JlcXVlc3QYASABKAsyIi5vcmdjcy5hcGkudjEuUGFzc3dvcmRSZXNldFJlcXVlc3QihwEKBFVzZXISDwoHc3ViamVjdBgBIAEoCRIQCgh1c2VybmFtZRgCIAEoCRINCgVlbWFpbBgGIAEoCRIMCgRyb2xlGAMgASgJEg8KB2VuYWJsZWQYBCABKAgSLgoKY3JlYXRlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiEgoQTGlzdFVzZXJzUmVxdWVzdCI2ChFMaXN0VXNlcnNSZXNwb25zZRIhCgV1c2VycxgBIAMoCzISLm9yZ2NzLmFwaS52MS5Vc2VyIlQKEUNyZWF0ZVVzZXJSZXF1ZXN0EhAKCHVzZXJuYW1lGAEgASgJEgwKBHJvbGUYAiABKAkSEAoIcGFzc3dvcmQYAyABKAkSDQoFZW1haWwYBCABKAkiNgoSQ3JlYXRlVXNlclJlc3BvbnNlEiAKBHVzZXIYASABKAsyEi5vcmdjcy5hcGkudjEuVXNlciI1ChFEZWxldGVVc2VyUmVxdWVzdBIQCgh1c2VybmFtZRgBIAEoCRIOCgZyZWFzb24YAiABKAkiFAoSRGVsZXRlVXNlclJlc3BvbnNlIk0KFFJlc2V0UGFzc3dvcmRSZXF1ZXN0EhAKCHVzZXJuYW1lGAEgASgJEhAKCHBhc3N3b3JkGAIgASgJEhEKCXRlbXBvcmFyeRgDIAEoCCIXChVSZXNldFBhc3N3b3JkUmVzcG9uc2UqpwEKE1Bhc3N3b3JkUmVzZXRTdGF0dXMSJQohUEFTU1dPUkRfUkVTRVRfU1RBVFVTX1VOU1BFQ0lGSUVEEAASIQodUEFTU1dPUkRfUkVTRVRfU1RBVFVTX1BFTkRJTkcQARIiCh5QQVNTV09SRF9SRVNFVF9TVEFUVVNfQVBQUk9WRUQQAhIiCh5QQVNTV09SRF9SRVNFVF9TVEFUVVNfUkVKRUNURUQQAzKwBQoLVXNlclNlcnZpY2USTAoJTGlzdFVzZXJzEh4ub3JnY3MuYXBpLnYxLkxpc3RVc2Vyc1JlcXVlc3QaHy5vcmdjcy5hcGkudjEuTGlzdFVzZXJzUmVzcG9uc2USTwoKQ3JlYXRlVXNlchIfLm9yZ2NzLmFwaS52MS5DcmVhdGVVc2VyUmVxdWVzdBogLm9yZ2NzLmFwaS52MS5DcmVhdGVVc2VyUmVzcG9uc2USTwoKRGVsZXRlVXNlchIfLm9yZ2NzLmFwaS52MS5EZWxldGVVc2VyUmVxdWVzdBogLm9yZ2NzLmFwaS52MS5EZWxldGVVc2VyUmVzcG9uc2USWAoNUmVzZXRQYXNzd29yZBIiLm9yZ2NzLmFwaS52MS5SZXNldFBhc3N3b3JkUmVxdWVzdBojLm9yZ2NzLmFwaS52MS5SZXNldFBhc3N3b3JkUmVzcG9uc2USbQoUUmVxdWVzdFBhc3N3b3JkUmVzZXQSKS5vcmdjcy5hcGkudjEuUmVxdWVzdFBhc3N3b3JkUmVzZXRSZXF1ZXN0Gioub3JnY3MuYXBpLnYxLlJlcXVlc3RQYXNzd29yZFJlc2V0UmVzcG9uc2USfAoZTGlzdFBhc3N3b3JkUmVzZXRSZXF1ZXN0cxIuLm9yZ2NzLmFwaS52MS5MaXN0UGFzc3dvcmRSZXNldFJlcXVlc3RzUmVxdWVzdBovLm9yZ2NzLmFwaS52MS5MaXN0UGFzc3dvcmRSZXNldFJlcXVlc3RzUmVzcG9uc2USagoTRGVjaWRlUGFzc3dvcmRSZXNldBIoLm9yZ2NzLmFwaS52MS5EZWNpZGVQYXNzd29yZFJlc2V0UmVxdWVzdBopLm9yZ2NzLmFwaS52MS5EZWNpZGVQYXNzd29yZFJlc2V0UmVzcG9uc2ViBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("Ch9vcmdjcy9hcGkvdjEvdXNlcl9zZXJ2aWNlLnByb3RvEgxvcmdjcy5hcGkudjEiYAoPVXNlclByZWZlcmVuY2VzEhAKCGxhbmd1YWdlGAEgASgJEjsKF29uYm9hcmRpbmdfY29tcGxldGVkX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIZChdHZXRNeVByZWZlcmVuY2VzUmVxdWVzdCJOChhHZXRNeVByZWZlcmVuY2VzUmVzcG9uc2USMgoLcHJlZmVyZW5jZXMYASABKAsyHS5vcmdjcy5hcGkudjEuVXNlclByZWZlcmVuY2VzIn0KGlVwZGF0ZU15UHJlZmVyZW5jZXNSZXF1ZXN0EhUKCGxhbmd1YWdlGAEgASgJSACIAQESOwoXb25ib2FyZGluZ19jb21wbGV0ZWRfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgsKCV9sYW5ndWFnZSJRChtVcGRhdGVNeVByZWZlcmVuY2VzUmVzcG9uc2USMgoLcHJlZmVyZW5jZXMYASABKAsyHS5vcmdjcy5hcGkudjEuVXNlclByZWZlcmVuY2VzIoQCChRQYXNzd29yZFJlc2V0UmVxdWVzdBISCgpyZXF1ZXN0X2lkGAEgASgJEhAKCHVzZXJuYW1lGAIgASgJEg0KBWVtYWlsGAMgASgJEjAKDHJlcXVlc3RlZF9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMQoGc3RhdHVzGAUgASgOMiEub3JnY3MuYXBpLnYxLlBhc3N3b3JkUmVzZXRTdGF0dXMSEgoKZGVjaWRlZF9ieRgGIAEoCRIuCgpkZWNpZGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIOCgZyZWFzb24YCCABKAkiLwobUmVxdWVzdFBhc3N3b3JkUmVzZXRSZXF1ZXN0EhAKCHVzZXJuYW1lGAEgASgJIh4KHFJlcXVlc3RQYXNzd29yZFJlc2V0UmVzcG9uc2UiOwogTGlzdFBhc3N3b3JkUmVzZXRSZXF1ZXN0c1JlcXVlc3QSFwoPaW5jbHVkZV9kZWNpZGVkGAEgASgIIlkKIUxpc3RQYXNzd29yZFJlc2V0UmVxdWVzdHNSZXNwb25zZRI0CghyZXF1ZXN0cxgBIAMoCzIiLm9yZ2NzLmFwaS52MS5QYXNzd29yZFJlc2V0UmVxdWVzdCJRChpEZWNpZGVQYXNzd29yZFJlc2V0UmVxdWVzdBISCgpyZXF1ZXN0X2lkGAEgASgJEg8KB2FwcHJvdmUYAiABKAgSDgoGcmVhc29uGAMgASgJIlIKG0RlY2lkZVBhc3N3b3JkUmVzZXRSZXNwb25zZRIzCgdyZXF1ZXN0GAEgASgLMiIub3JnY3MuYXBpLnYxLlBhc3N3b3JkUmVzZXRSZXF1ZXN0IocBCgRVc2VyEg8KB3N1YmplY3QYASABKAkSEAoIdXNlcm5hbWUYAiABKAkSDQoFZW1haWwYBiABKAkSDAoEcm9sZRgDIAEoCRIPCgdlbmFibGVkGAQgASgIEi4KCmNyZWF0ZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIhIKEExpc3RVc2Vyc1JlcXVlc3QiNgoRTGlzdFVzZXJzUmVzcG9uc2USIQoFdXNlcnMYASADKAsyEi5vcmdjcy5hcGkudjEuVXNlciJUChFDcmVhdGVVc2VyUmVxdWVzdBIQCgh1c2VybmFtZRgBIAEoCRIMCgRyb2xlGAIgASgJEhAKCHBhc3N3b3JkGAMgASgJEg0KBWVtYWlsGAQgASgJIjYKEkNyZWF0ZVVzZXJSZXNwb25zZRIgCgR1c2VyGAEgASgLMhIub3JnY3MuYXBpLnYxLlVzZXIiNQoRRGVsZXRlVXNlclJlcXVlc3QSEAoIdXNlcm5hbWUYASABKAkSDgoGcmVhc29uGAIgASgJIhQKEkRlbGV0ZVVzZXJSZXNwb25zZSJNChRSZXNldFBhc3N3b3JkUmVxdWVzdBIQCgh1c2VybmFtZRgBIAEoCRIQCghwYXNzd29yZBgCIAEoCRIRCgl0ZW1wb3JhcnkYAyABKAgiFwoVUmVzZXRQYXNzd29yZFJlc3BvbnNlKqcBChNQYXNzd29yZFJlc2V0U3RhdHVzEiUKIVBBU1NXT1JEX1JFU0VUX1NUQVRVU19VTlNQRUNJRklFRBAAEiEKHVBBU1NXT1JEX1JFU0VUX1NUQVRVU19QRU5ESU5HEAESIgoeUEFTU1dPUkRfUkVTRVRfU1RBVFVTX0FQUFJPVkVEEAISIgoeUEFTU1dPUkRfUkVTRVRfU1RBVFVTX1JFSkVDVEVEEAMy/wYKC1VzZXJTZXJ2aWNlEmEKEEdldE15UHJlZmVyZW5jZXMSJS5vcmdjcy5hcGkudjEuR2V0TXlQcmVmZXJlbmNlc1JlcXVlc3QaJi5vcmdjcy5hcGkudjEuR2V0TXlQcmVmZXJlbmNlc1Jlc3BvbnNlEmoKE1VwZGF0ZU15UHJlZmVyZW5jZXMSKC5vcmdjcy5hcGkudjEuVXBkYXRlTXlQcmVmZXJlbmNlc1JlcXVlc3QaKS5vcmdjcy5hcGkudjEuVXBkYXRlTXlQcmVmZXJlbmNlc1Jlc3BvbnNlEkwKCUxpc3RVc2VycxIeLm9yZ2NzLmFwaS52MS5MaXN0VXNlcnNSZXF1ZXN0Gh8ub3JnY3MuYXBpLnYxLkxpc3RVc2Vyc1Jlc3BvbnNlEk8KCkNyZWF0ZVVzZXISHy5vcmdjcy5hcGkudjEuQ3JlYXRlVXNlclJlcXVlc3QaIC5vcmdjcy5hcGkudjEuQ3JlYXRlVXNlclJlc3BvbnNlEk8KCkRlbGV0ZVVzZXISHy5vcmdjcy5hcGkudjEuRGVsZXRlVXNlclJlcXVlc3QaIC5vcmdjcy5hcGkudjEuRGVsZXRlVXNlclJlc3BvbnNlElgKDVJlc2V0UGFzc3dvcmQSIi5vcmdjcy5hcGkudjEuUmVzZXRQYXNzd29yZFJlcXVlc3QaIy5vcmdjcy5hcGkudjEuUmVzZXRQYXNzd29yZFJlc3BvbnNlEm0KFFJlcXVlc3RQYXNzd29yZFJlc2V0Eikub3JnY3MuYXBpLnYxLlJlcXVlc3RQYXNzd29yZFJlc2V0UmVxdWVzdBoqLm9yZ2NzLmFwaS52MS5SZXF1ZXN0UGFzc3dvcmRSZXNldFJlc3BvbnNlEnwKGUxpc3RQYXNzd29yZFJlc2V0UmVxdWVzdHMSLi5vcmdjcy5hcGkudjEuTGlzdFBhc3N3b3JkUmVzZXRSZXF1ZXN0c1JlcXVlc3QaLy5vcmdjcy5hcGkudjEuTGlzdFBhc3N3b3JkUmVzZXRSZXF1ZXN0c1Jlc3BvbnNlEmoKE0RlY2lkZVBhc3N3b3JkUmVzZXQSKC5vcmdjcy5hcGkudjEuRGVjaWRlUGFzc3dvcmRSZXNldFJlcXVlc3QaKS5vcmdjcy5hcGkudjEuRGVjaWRlUGFzc3dvcmRSZXNldFJlc3BvbnNlYgZwcm90bzM", [file_google_protobuf_timestamp]);
+
+/**
+ * @generated from message orgcs.api.v1.UserPreferences
+ */
+export type UserPreferences = Message<"orgcs.api.v1.UserPreferences"> & {
+  /**
+   * @generated from field: string language = 1;
+   */
+  language: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp onboarding_completed_at = 2;
+   */
+  onboardingCompletedAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message orgcs.api.v1.UserPreferences.
+ * Use `create(UserPreferencesSchema)` to create a new message.
+ */
+export const UserPreferencesSchema: GenMessage<UserPreferences> = /*@__PURE__*/
+  messageDesc(file_orgcs_api_v1_user_service, 0);
+
+/**
+ * @generated from message orgcs.api.v1.GetMyPreferencesRequest
+ */
+export type GetMyPreferencesRequest = Message<"orgcs.api.v1.GetMyPreferencesRequest"> & {
+};
+
+/**
+ * Describes the message orgcs.api.v1.GetMyPreferencesRequest.
+ * Use `create(GetMyPreferencesRequestSchema)` to create a new message.
+ */
+export const GetMyPreferencesRequestSchema: GenMessage<GetMyPreferencesRequest> = /*@__PURE__*/
+  messageDesc(file_orgcs_api_v1_user_service, 1);
+
+/**
+ * @generated from message orgcs.api.v1.GetMyPreferencesResponse
+ */
+export type GetMyPreferencesResponse = Message<"orgcs.api.v1.GetMyPreferencesResponse"> & {
+  /**
+   * @generated from field: orgcs.api.v1.UserPreferences preferences = 1;
+   */
+  preferences?: UserPreferences | undefined;
+};
+
+/**
+ * Describes the message orgcs.api.v1.GetMyPreferencesResponse.
+ * Use `create(GetMyPreferencesResponseSchema)` to create a new message.
+ */
+export const GetMyPreferencesResponseSchema: GenMessage<GetMyPreferencesResponse> = /*@__PURE__*/
+  messageDesc(file_orgcs_api_v1_user_service, 2);
+
+/**
+ * @generated from message orgcs.api.v1.UpdateMyPreferencesRequest
+ */
+export type UpdateMyPreferencesRequest = Message<"orgcs.api.v1.UpdateMyPreferencesRequest"> & {
+  /**
+   * @generated from field: optional string language = 1;
+   */
+  language?: string | undefined;
+
+  /**
+   * Set this when the welcome flow is finished or skipped. It cannot be
+   * cleared through this API.
+   *
+   * @generated from field: google.protobuf.Timestamp onboarding_completed_at = 2;
+   */
+  onboardingCompletedAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message orgcs.api.v1.UpdateMyPreferencesRequest.
+ * Use `create(UpdateMyPreferencesRequestSchema)` to create a new message.
+ */
+export const UpdateMyPreferencesRequestSchema: GenMessage<UpdateMyPreferencesRequest> = /*@__PURE__*/
+  messageDesc(file_orgcs_api_v1_user_service, 3);
+
+/**
+ * @generated from message orgcs.api.v1.UpdateMyPreferencesResponse
+ */
+export type UpdateMyPreferencesResponse = Message<"orgcs.api.v1.UpdateMyPreferencesResponse"> & {
+  /**
+   * @generated from field: orgcs.api.v1.UserPreferences preferences = 1;
+   */
+  preferences?: UserPreferences | undefined;
+};
+
+/**
+ * Describes the message orgcs.api.v1.UpdateMyPreferencesResponse.
+ * Use `create(UpdateMyPreferencesResponseSchema)` to create a new message.
+ */
+export const UpdateMyPreferencesResponseSchema: GenMessage<UpdateMyPreferencesResponse> = /*@__PURE__*/
+  messageDesc(file_orgcs_api_v1_user_service, 4);
 
 /**
  * @generated from message orgcs.api.v1.PasswordResetRequest
@@ -66,7 +160,7 @@ export type PasswordResetRequest = Message<"orgcs.api.v1.PasswordResetRequest"> 
  * Use `create(PasswordResetRequestSchema)` to create a new message.
  */
 export const PasswordResetRequestSchema: GenMessage<PasswordResetRequest> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_user_service, 0);
+  messageDesc(file_orgcs_api_v1_user_service, 5);
 
 /**
  * @generated from message orgcs.api.v1.RequestPasswordResetRequest
@@ -83,7 +177,7 @@ export type RequestPasswordResetRequest = Message<"orgcs.api.v1.RequestPasswordR
  * Use `create(RequestPasswordResetRequestSchema)` to create a new message.
  */
 export const RequestPasswordResetRequestSchema: GenMessage<RequestPasswordResetRequest> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_user_service, 1);
+  messageDesc(file_orgcs_api_v1_user_service, 6);
 
 /**
  * @generated from message orgcs.api.v1.RequestPasswordResetResponse
@@ -96,7 +190,7 @@ export type RequestPasswordResetResponse = Message<"orgcs.api.v1.RequestPassword
  * Use `create(RequestPasswordResetResponseSchema)` to create a new message.
  */
 export const RequestPasswordResetResponseSchema: GenMessage<RequestPasswordResetResponse> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_user_service, 2);
+  messageDesc(file_orgcs_api_v1_user_service, 7);
 
 /**
  * @generated from message orgcs.api.v1.ListPasswordResetRequestsRequest
@@ -115,7 +209,7 @@ export type ListPasswordResetRequestsRequest = Message<"orgcs.api.v1.ListPasswor
  * Use `create(ListPasswordResetRequestsRequestSchema)` to create a new message.
  */
 export const ListPasswordResetRequestsRequestSchema: GenMessage<ListPasswordResetRequestsRequest> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_user_service, 3);
+  messageDesc(file_orgcs_api_v1_user_service, 8);
 
 /**
  * @generated from message orgcs.api.v1.ListPasswordResetRequestsResponse
@@ -132,7 +226,7 @@ export type ListPasswordResetRequestsResponse = Message<"orgcs.api.v1.ListPasswo
  * Use `create(ListPasswordResetRequestsResponseSchema)` to create a new message.
  */
 export const ListPasswordResetRequestsResponseSchema: GenMessage<ListPasswordResetRequestsResponse> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_user_service, 4);
+  messageDesc(file_orgcs_api_v1_user_service, 9);
 
 /**
  * @generated from message orgcs.api.v1.DecidePasswordResetRequest
@@ -159,7 +253,7 @@ export type DecidePasswordResetRequest = Message<"orgcs.api.v1.DecidePasswordRes
  * Use `create(DecidePasswordResetRequestSchema)` to create a new message.
  */
 export const DecidePasswordResetRequestSchema: GenMessage<DecidePasswordResetRequest> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_user_service, 5);
+  messageDesc(file_orgcs_api_v1_user_service, 10);
 
 /**
  * @generated from message orgcs.api.v1.DecidePasswordResetResponse
@@ -176,7 +270,7 @@ export type DecidePasswordResetResponse = Message<"orgcs.api.v1.DecidePasswordRe
  * Use `create(DecidePasswordResetResponseSchema)` to create a new message.
  */
 export const DecidePasswordResetResponseSchema: GenMessage<DecidePasswordResetResponse> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_user_service, 6);
+  messageDesc(file_orgcs_api_v1_user_service, 11);
 
 /**
  * @generated from message orgcs.api.v1.User
@@ -220,7 +314,7 @@ export type User = Message<"orgcs.api.v1.User"> & {
  * Use `create(UserSchema)` to create a new message.
  */
 export const UserSchema: GenMessage<User> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_user_service, 7);
+  messageDesc(file_orgcs_api_v1_user_service, 12);
 
 /**
  * @generated from message orgcs.api.v1.ListUsersRequest
@@ -233,7 +327,7 @@ export type ListUsersRequest = Message<"orgcs.api.v1.ListUsersRequest"> & {
  * Use `create(ListUsersRequestSchema)` to create a new message.
  */
 export const ListUsersRequestSchema: GenMessage<ListUsersRequest> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_user_service, 8);
+  messageDesc(file_orgcs_api_v1_user_service, 13);
 
 /**
  * @generated from message orgcs.api.v1.ListUsersResponse
@@ -250,7 +344,7 @@ export type ListUsersResponse = Message<"orgcs.api.v1.ListUsersResponse"> & {
  * Use `create(ListUsersResponseSchema)` to create a new message.
  */
 export const ListUsersResponseSchema: GenMessage<ListUsersResponse> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_user_service, 9);
+  messageDesc(file_orgcs_api_v1_user_service, 14);
 
 /**
  * @generated from message orgcs.api.v1.CreateUserRequest
@@ -286,7 +380,7 @@ export type CreateUserRequest = Message<"orgcs.api.v1.CreateUserRequest"> & {
  * Use `create(CreateUserRequestSchema)` to create a new message.
  */
 export const CreateUserRequestSchema: GenMessage<CreateUserRequest> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_user_service, 10);
+  messageDesc(file_orgcs_api_v1_user_service, 15);
 
 /**
  * @generated from message orgcs.api.v1.CreateUserResponse
@@ -303,7 +397,7 @@ export type CreateUserResponse = Message<"orgcs.api.v1.CreateUserResponse"> & {
  * Use `create(CreateUserResponseSchema)` to create a new message.
  */
 export const CreateUserResponseSchema: GenMessage<CreateUserResponse> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_user_service, 11);
+  messageDesc(file_orgcs_api_v1_user_service, 16);
 
 /**
  * @generated from message orgcs.api.v1.DeleteUserRequest
@@ -325,7 +419,7 @@ export type DeleteUserRequest = Message<"orgcs.api.v1.DeleteUserRequest"> & {
  * Use `create(DeleteUserRequestSchema)` to create a new message.
  */
 export const DeleteUserRequestSchema: GenMessage<DeleteUserRequest> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_user_service, 12);
+  messageDesc(file_orgcs_api_v1_user_service, 17);
 
 /**
  * @generated from message orgcs.api.v1.DeleteUserResponse
@@ -338,7 +432,7 @@ export type DeleteUserResponse = Message<"orgcs.api.v1.DeleteUserResponse"> & {
  * Use `create(DeleteUserResponseSchema)` to create a new message.
  */
 export const DeleteUserResponseSchema: GenMessage<DeleteUserResponse> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_user_service, 13);
+  messageDesc(file_orgcs_api_v1_user_service, 18);
 
 /**
  * @generated from message orgcs.api.v1.ResetPasswordRequest
@@ -367,7 +461,7 @@ export type ResetPasswordRequest = Message<"orgcs.api.v1.ResetPasswordRequest"> 
  * Use `create(ResetPasswordRequestSchema)` to create a new message.
  */
 export const ResetPasswordRequestSchema: GenMessage<ResetPasswordRequest> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_user_service, 14);
+  messageDesc(file_orgcs_api_v1_user_service, 19);
 
 /**
  * @generated from message orgcs.api.v1.ResetPasswordResponse
@@ -380,7 +474,7 @@ export type ResetPasswordResponse = Message<"orgcs.api.v1.ResetPasswordResponse"
  * Use `create(ResetPasswordResponseSchema)` to create a new message.
  */
 export const ResetPasswordResponseSchema: GenMessage<ResetPasswordResponse> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_user_service, 15);
+  messageDesc(file_orgcs_api_v1_user_service, 20);
 
 /**
  * @generated from enum orgcs.api.v1.PasswordResetStatus
@@ -417,6 +511,25 @@ export const PasswordResetStatusSchema: GenEnum<PasswordResetStatus> = /*@__PURE
  * @generated from service orgcs.api.v1.UserService
  */
 export const UserService: GenService<{
+  /**
+   * Preferences are always scoped to the authenticated subject. Requests
+   * intentionally contain no user id.
+   *
+   * @generated from rpc orgcs.api.v1.UserService.GetMyPreferences
+   */
+  getMyPreferences: {
+    methodKind: "unary";
+    input: typeof GetMyPreferencesRequestSchema;
+    output: typeof GetMyPreferencesResponseSchema;
+  },
+  /**
+   * @generated from rpc orgcs.api.v1.UserService.UpdateMyPreferences
+   */
+  updateMyPreferences: {
+    methodKind: "unary";
+    input: typeof UpdateMyPreferencesRequestSchema;
+    output: typeof UpdateMyPreferencesResponseSchema;
+  },
   /**
    * @generated from rpc orgcs.api.v1.UserService.ListUsers
    */
@@ -458,7 +571,7 @@ export const UserService: GenService<{
     output: typeof ResetPasswordResponseSchema;
   },
   /**
-   * "Forgot password" (spec §7.5, 2026-11-21): the ONLY unauthenticated RPC.
+   * "Forgot password": the ONLY unauthenticated RPC.
    * Records a request for an admin; always answers the same way, whether or
    * not the username exists (no account enumeration).
    *

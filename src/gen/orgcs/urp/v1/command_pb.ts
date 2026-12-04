@@ -1,4 +1,4 @@
-// URP v1 — control authority and commands.
+// URP v1: control authority and commands.
 //
 // Safety rules encoded here (see docs/SAFETY_BOUNDARY.md):
 //   * Every command is bound to a lease, except STOP_MOTION which only ever
@@ -23,7 +23,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file orgcs/urp/v1/command.proto.
  */
 export const file_orgcs_urp_v1_command: GenFile = /*@__PURE__*/
-  fileDesc("Chpvcmdjcy91cnAvdjEvY29tbWFuZC5wcm90bxIMb3JnY3MudXJwLnYxIrkBCgxDb250cm9sTGVhc2USEAoIbGVhc2VfaWQYASABKAkSEAoIcm9ib3RfaWQYAiABKAkSEwoLb3BlcmF0b3JfaWQYAyABKAkSGQoRaXNzdWVkX2F0X3VuaXhfbnMYBCABKAMSGgoSZXhwaXJlc19hdF91bml4X25zGAUgASgDEg4KBnR0bF9tcxgGIAEoDRIpCgZhY3Rpb24YByABKA4yGS5vcmdjcy51cnAudjEuTGVhc2VBY3Rpb24ijwEKEFZlbG9jaXR5U2V0cG9pbnQSIgoFZnJhbWUYASABKA4yEy5vcmdjcy51cnAudjEuRnJhbWUSKQoKbGluZWFyX21wcxgCIAEoCzIVLm9yZ2NzLnVycC52MS5WZWN0b3IzEiwKDWFuZ3VsYXJfcmFkcHMYAyABKAsyFS5vcmdjcy51cnAudjEuVmVjdG9yMyINCgtIb2xkQ29tbWFuZCITChFTdG9wTW90aW9uQ29tbWFuZCIeCg5TZXRNb2RlQ29tbWFuZBIMCgRtb2RlGAEgASgJIgwKCkFybUNvbW1hbmQiDwoNRGlzYXJtQ29tbWFuZCJMChNNaXNzaW9uU3RhcnRDb21tYW5kEhIKCm1pc3Npb25faWQYASABKAkSDwoHdmVyc2lvbhgCIAEoDRIQCghjaGVja3N1bRgDIAEoCSIVChNNaXNzaW9uUGF1c2VDb21tYW5kIhYKFE1pc3Npb25SZXN1bWVDb21tYW5kIhUKE01pc3Npb25BYm9ydENvbW1hbmQiEwoRUmV0dXJuSG9tZUNvbW1hbmQiLQoOVGFrZW9mZkNvbW1hbmQSGwoTYWx0aXR1ZGVfcmVsX2hvbWVfbRgBIAEoASINCgtMYW5kQ29tbWFuZCJEChdTZXRPcGVyYXRpbmdNb2RlQ29tbWFuZBIpCgRtb2RlGAEgASgOMhsub3JnY3MudXJwLnYxLk9wZXJhdGluZ01vZGUiMgoTU2V0UGFyYW1ldGVyQ29tbWFuZBIMCgRuYW1lGAEgASgJEg0KBXZhbHVlGAIgASgBIoEICg9Db21tYW5kRW52ZWxvcGUSEgoKY29tbWFuZF9pZBgBIAEoCRIQCghyb2JvdF9pZBgCIAEoCRITCgtvcGVyYXRvcl9pZBgDIAEoCRIQCghsZWFzZV9pZBgEIAEoCRIQCghzZXF1ZW5jZRgFIAEoBBIZChFpc3N1ZWRfYXRfdW5peF9ucxgGIAEoAxIaChJleHBpcmVzX2F0X3VuaXhfbnMYByABKAMSDgoGdHRsX21zGAggASgNEhUKDWV4cGVjdGVkX21vZGUYCSABKAkSMgoIdmVsb2NpdHkYFCABKAsyHi5vcmdjcy51cnAudjEuVmVsb2NpdHlTZXRwb2ludEgAEikKBGhvbGQYFSABKAsyGS5vcmdjcy51cnAudjEuSG9sZENvbW1hbmRIABI2CgtzdG9wX21vdGlvbhgWIAEoCzIfLm9yZ2NzLnVycC52MS5TdG9wTW90aW9uQ29tbWFuZEgAEjAKCHNldF9tb2RlGBcgASgLMhwub3JnY3MudXJwLnYxLlNldE1vZGVDb21tYW5kSAASJwoDYXJtGBggASgLMhgub3JnY3MudXJwLnYxLkFybUNvbW1hbmRIABItCgZkaXNhcm0YGSABKAsyGy5vcmdjcy51cnAudjEuRGlzYXJtQ29tbWFuZEgAEjoKDW1pc3Npb25fc3RhcnQYGiABKAsyIS5vcmdjcy51cnAudjEuTWlzc2lvblN0YXJ0Q29tbWFuZEgAEjoKDW1pc3Npb25fcGF1c2UYGyABKAsyIS5vcmdjcy51cnAudjEuTWlzc2lvblBhdXNlQ29tbWFuZEgAEjwKDm1pc3Npb25fcmVzdW1lGBwgASgLMiIub3JnY3MudXJwLnYxLk1pc3Npb25SZXN1bWVDb21tYW5kSAASOgoNbWlzc2lvbl9hYm9ydBgdIAEoCzIhLm9yZ2NzLnVycC52MS5NaXNzaW9uQWJvcnRDb21tYW5kSAASNgoLcmV0dXJuX2hvbWUYHiABKAsyHy5vcmdjcy51cnAudjEuUmV0dXJuSG9tZUNvbW1hbmRIABIvCgd0YWtlb2ZmGB8gASgLMhwub3JnY3MudXJwLnYxLlRha2VvZmZDb21tYW5kSAASKQoEbGFuZBggIAEoCzIZLm9yZ2NzLnVycC52MS5MYW5kQ29tbWFuZEgAEkMKEnNldF9vcGVyYXRpbmdfbW9kZRghIAEoCzIlLm9yZ2NzLnVycC52MS5TZXRPcGVyYXRpbmdNb2RlQ29tbWFuZEgAEjoKDXNldF9wYXJhbWV0ZXIYIiABKAsyIS5vcmdjcy51cnAudjEuU2V0UGFyYW1ldGVyQ29tbWFuZEgAQgkKB2NvbW1hbmQivgEKCkNvbW1hbmRBY2sSJAoGaGVhZGVyGAEgASgLMhQub3JnY3MudXJwLnYxLkhlYWRlchISCgpjb21tYW5kX2lkGAIgASgJEhAKCGxlYXNlX2lkGAMgASgJEicKBnN0YXR1cxgEIAEoDjIXLm9yZ2NzLnVycC52MS5BY2tTdGF0dXMSKgoGcmVhc29uGAUgASgOMhoub3JnY3MudXJwLnYxLlJlamVjdFJlYXNvbhIPCgdtZXNzYWdlGAYgASgJKnQKC0xlYXNlQWN0aW9uEhwKGExFQVNFX0FDVElPTl9VTlNQRUNJRklFRBAAEhYKEkxFQVNFX0FDVElPTl9HUkFOVBABEhYKEkxFQVNFX0FDVElPTl9SRU5FVxACEhcKE0xFQVNFX0FDVElPTl9SRVZPS0UQAyqIAQoJQWNrU3RhdHVzEhoKFkFDS19TVEFUVVNfVU5TUEVDSUZJRUQQABIXChNBQ0tfU1RBVFVTX0FDQ0VQVEVEEAESFgoSQUNLX1NUQVRVU19BUFBMSUVEEAISFwoTQUNLX1NUQVRVU19SRUpFQ1RFRBADEhUKEUFDS19TVEFUVVNfRkFJTEVEEAQqqwMKDFJlamVjdFJlYXNvbhIdChlSRUpFQ1RfUkVBU09OX1VOU1BFQ0lGSUVEEAASGgoWUkVKRUNUX1JFQVNPTl9OT19MRUFTRRABEiAKHFJFSkVDVF9SRUFTT05fTEVBU0VfTUlTTUFUQ0gQAhIfChtSRUpFQ1RfUkVBU09OX0xFQVNFX0VYUElSRUQQAxIZChVSRUpFQ1RfUkVBU09OX0VYUElSRUQQBBIgChxSRUpFQ1RfUkVBU09OX1NUQUxFX1NFUVVFTkNFEAUSHwobUkVKRUNUX1JFQVNPTl9PVVRfT0ZfQk9VTkRTEAYSHwobUkVKRUNUX1JFQVNPTl9NT0RFX01JU01BVENIEAcSHwobUkVKRUNUX1JFQVNPTl9OT1RfU1VQUE9SVEVEEAgSJQohUkVKRUNUX1JFQVNPTl9QUkVDT05ESVRJT05fRkFJTEVEEAkSGQoVUkVKRUNUX1JFQVNPTl9JTlZBTElEEAoSHwobUkVKRUNUX1JFQVNPTl9FU1RPUF9FTkdBR0VEEAsSGgoWUkVKRUNUX1JFQVNPTl9JTlRFUk5BTBAMYgZwcm90bzM", [file_orgcs_urp_v1_common, file_orgcs_urp_v1_state]);
+  fileDesc("Chpvcmdjcy91cnAvdjEvY29tbWFuZC5wcm90bxIMb3JnY3MudXJwLnYxIrkBCgxDb250cm9sTGVhc2USEAoIbGVhc2VfaWQYASABKAkSEAoIcm9ib3RfaWQYAiABKAkSEwoLb3BlcmF0b3JfaWQYAyABKAkSGQoRaXNzdWVkX2F0X3VuaXhfbnMYBCABKAMSGgoSZXhwaXJlc19hdF91bml4X25zGAUgASgDEg4KBnR0bF9tcxgGIAEoDRIpCgZhY3Rpb24YByABKA4yGS5vcmdjcy51cnAudjEuTGVhc2VBY3Rpb24ipAIKEFZlbG9jaXR5U2V0cG9pbnQSIgoFZnJhbWUYASABKA4yEy5vcmdjcy51cnAudjEuRnJhbWUSKQoKbGluZWFyX21wcxgCIAEoCzIVLm9yZ2NzLnVycC52MS5WZWN0b3IzEiwKDWFuZ3VsYXJfcmFkcHMYAyABKAsyFS5vcmdjcy51cnAudjEuVmVjdG9yMxIYChBpbnB1dF9zZXNzaW9uX2lkGAQgASgJEhMKC2lucHV0X2JlZ2luGAUgASgIEhEKCWlucHV0X2VuZBgGIAEoCBIXCg9hdXRob3JpdHlfZXBvY2gYByABKAQSFgoOaW5wdXRfc2VxdWVuY2UYCCABKAQSIAoYaW5wdXRfZXhwaXJlc19hdF91bml4X25zGAkgASgDIg0KC0hvbGRDb21tYW5kIhMKEVN0b3BNb3Rpb25Db21tYW5kIh4KDlNldE1vZGVDb21tYW5kEgwKBG1vZGUYASABKAkiDAoKQXJtQ29tbWFuZCIPCg1EaXNhcm1Db21tYW5kIkwKE01pc3Npb25TdGFydENvbW1hbmQSEgoKbWlzc2lvbl9pZBgBIAEoCRIPCgd2ZXJzaW9uGAIgASgNEhAKCGNoZWNrc3VtGAMgASgJIhUKE01pc3Npb25QYXVzZUNvbW1hbmQiFgoUTWlzc2lvblJlc3VtZUNvbW1hbmQiFQoTTWlzc2lvbkFib3J0Q29tbWFuZCITChFSZXR1cm5Ib21lQ29tbWFuZCItCg5UYWtlb2ZmQ29tbWFuZBIbChNhbHRpdHVkZV9yZWxfaG9tZV9tGAEgASgBIg0KC0xhbmRDb21tYW5kIkQKF1NldE9wZXJhdGluZ01vZGVDb21tYW5kEikKBG1vZGUYASABKA4yGy5vcmdjcy51cnAudjEuT3BlcmF0aW5nTW9kZSIyChNTZXRQYXJhbWV0ZXJDb21tYW5kEgwKBG5hbWUYASABKAkSDQoFdmFsdWUYAiABKAEiKwoZQ29tcGFzc0NhbGlicmF0aW9uQ29tbWFuZBIOCgZjYW5jZWwYASABKAgihgEKGFNldEZyYW1lQWxpZ25tZW50Q29tbWFuZBILCgN4X20YASABKAESCwoDeV9tGAIgASgBEg8KB3lhd19yYWQYAyABKAESGgoScmVmZXJlbmNlX3JvYm90X2lkGAQgASgJEhQKDHNsYW1fc2Vzc2lvbhgFIAEoDRINCgVjbGVhchgGIAEoCCIWChRSZXNldExvY2FsTWFwQ29tbWFuZCLPCQoPQ29tbWFuZEVudmVsb3BlEhIKCmNvbW1hbmRfaWQYASABKAkSEAoIcm9ib3RfaWQYAiABKAkSEwoLb3BlcmF0b3JfaWQYAyABKAkSEAoIbGVhc2VfaWQYBCABKAkSEAoIc2VxdWVuY2UYBSABKAQSGQoRaXNzdWVkX2F0X3VuaXhfbnMYBiABKAMSGgoSZXhwaXJlc19hdF91bml4X25zGAcgASgDEg4KBnR0bF9tcxgIIAEoDRIVCg1leHBlY3RlZF9tb2RlGAkgASgJEjIKCHZlbG9jaXR5GBQgASgLMh4ub3JnY3MudXJwLnYxLlZlbG9jaXR5U2V0cG9pbnRIABIpCgRob2xkGBUgASgLMhkub3JnY3MudXJwLnYxLkhvbGRDb21tYW5kSAASNgoLc3RvcF9tb3Rpb24YFiABKAsyHy5vcmdjcy51cnAudjEuU3RvcE1vdGlvbkNvbW1hbmRIABIwCghzZXRfbW9kZRgXIAEoCzIcLm9yZ2NzLnVycC52MS5TZXRNb2RlQ29tbWFuZEgAEicKA2FybRgYIAEoCzIYLm9yZ2NzLnVycC52MS5Bcm1Db21tYW5kSAASLQoGZGlzYXJtGBkgASgLMhsub3JnY3MudXJwLnYxLkRpc2FybUNvbW1hbmRIABI6Cg1taXNzaW9uX3N0YXJ0GBogASgLMiEub3JnY3MudXJwLnYxLk1pc3Npb25TdGFydENvbW1hbmRIABI6Cg1taXNzaW9uX3BhdXNlGBsgASgLMiEub3JnY3MudXJwLnYxLk1pc3Npb25QYXVzZUNvbW1hbmRIABI8Cg5taXNzaW9uX3Jlc3VtZRgcIAEoCzIiLm9yZ2NzLnVycC52MS5NaXNzaW9uUmVzdW1lQ29tbWFuZEgAEjoKDW1pc3Npb25fYWJvcnQYHSABKAsyIS5vcmdjcy51cnAudjEuTWlzc2lvbkFib3J0Q29tbWFuZEgAEjYKC3JldHVybl9ob21lGB4gASgLMh8ub3JnY3MudXJwLnYxLlJldHVybkhvbWVDb21tYW5kSAASLwoHdGFrZW9mZhgfIAEoCzIcLm9yZ2NzLnVycC52MS5UYWtlb2ZmQ29tbWFuZEgAEikKBGxhbmQYICABKAsyGS5vcmdjcy51cnAudjEuTGFuZENvbW1hbmRIABJDChJzZXRfb3BlcmF0aW5nX21vZGUYISABKAsyJS5vcmdjcy51cnAudjEuU2V0T3BlcmF0aW5nTW9kZUNvbW1hbmRIABI6Cg1zZXRfcGFyYW1ldGVyGCIgASgLMiEub3JnY3MudXJwLnYxLlNldFBhcmFtZXRlckNvbW1hbmRIABJGChNjb21wYXNzX2NhbGlicmF0aW9uGCMgASgLMicub3JnY3MudXJwLnYxLkNvbXBhc3NDYWxpYnJhdGlvbkNvbW1hbmRIABJFChNzZXRfZnJhbWVfYWxpZ25tZW50GCQgASgLMiYub3JnY3MudXJwLnYxLlNldEZyYW1lQWxpZ25tZW50Q29tbWFuZEgAEj0KD3Jlc2V0X2xvY2FsX21hcBglIAEoCzIiLm9yZ2NzLnVycC52MS5SZXNldExvY2FsTWFwQ29tbWFuZEgAQgkKB2NvbW1hbmQivgEKCkNvbW1hbmRBY2sSJAoGaGVhZGVyGAEgASgLMhQub3JnY3MudXJwLnYxLkhlYWRlchISCgpjb21tYW5kX2lkGAIgASgJEhAKCGxlYXNlX2lkGAMgASgJEicKBnN0YXR1cxgEIAEoDjIXLm9yZ2NzLnVycC52MS5BY2tTdGF0dXMSKgoGcmVhc29uGAUgASgOMhoub3JnY3MudXJwLnYxLlJlamVjdFJlYXNvbhIPCgdtZXNzYWdlGAYgASgJKnQKC0xlYXNlQWN0aW9uEhwKGExFQVNFX0FDVElPTl9VTlNQRUNJRklFRBAAEhYKEkxFQVNFX0FDVElPTl9HUkFOVBABEhYKEkxFQVNFX0FDVElPTl9SRU5FVxACEhcKE0xFQVNFX0FDVElPTl9SRVZPS0UQAyqIAQoJQWNrU3RhdHVzEhoKFkFDS19TVEFUVVNfVU5TUEVDSUZJRUQQABIXChNBQ0tfU1RBVFVTX0FDQ0VQVEVEEAESFgoSQUNLX1NUQVRVU19BUFBMSUVEEAISFwoTQUNLX1NUQVRVU19SRUpFQ1RFRBADEhUKEUFDS19TVEFUVVNfRkFJTEVEEAQqqwMKDFJlamVjdFJlYXNvbhIdChlSRUpFQ1RfUkVBU09OX1VOU1BFQ0lGSUVEEAASGgoWUkVKRUNUX1JFQVNPTl9OT19MRUFTRRABEiAKHFJFSkVDVF9SRUFTT05fTEVBU0VfTUlTTUFUQ0gQAhIfChtSRUpFQ1RfUkVBU09OX0xFQVNFX0VYUElSRUQQAxIZChVSRUpFQ1RfUkVBU09OX0VYUElSRUQQBBIgChxSRUpFQ1RfUkVBU09OX1NUQUxFX1NFUVVFTkNFEAUSHwobUkVKRUNUX1JFQVNPTl9PVVRfT0ZfQk9VTkRTEAYSHwobUkVKRUNUX1JFQVNPTl9NT0RFX01JU01BVENIEAcSHwobUkVKRUNUX1JFQVNPTl9OT1RfU1VQUE9SVEVEEAgSJQohUkVKRUNUX1JFQVNPTl9QUkVDT05ESVRJT05fRkFJTEVEEAkSGQoVUkVKRUNUX1JFQVNPTl9JTlZBTElEEAoSHwobUkVKRUNUX1JFQVNPTl9FU1RPUF9FTkdBR0VEEAsSGgoWUkVKRUNUX1JFQVNPTl9JTlRFUk5BTBAMYgZwcm90bzM", [file_orgcs_urp_v1_common, file_orgcs_urp_v1_state]);
 
 /**
  * Published by the control service on robot.<id>.control.lease.
@@ -94,6 +94,44 @@ export type VelocitySetpoint = Message<"orgcs.urp.v1.VelocitySetpoint"> & {
    * @generated from field: orgcs.urp.v1.Vector3 angular_radps = 3;
    */
   angularRadps?: Vector3 | undefined;
+
+  /**
+   * Fresh browser input identity; required by WEB_RC_EXCLUSIVE. No retries.
+   *
+   * @generated from field: string input_session_id = 4;
+   */
+  inputSessionId: string;
+
+  /**
+   * @generated from field: bool input_begin = 5;
+   */
+  inputBegin: boolean;
+
+  /**
+   * Terminal, zero-valued release for this input identity.
+   *
+   * @generated from field: bool input_end = 6;
+   */
+  inputEnd: boolean;
+
+  /**
+   * Receiver authority epoch captured by the explicit Enable action.
+   *
+   * @generated from field: uint64 authority_epoch = 7;
+   */
+  authorityEpoch: bigint;
+
+  /**
+   * Browser order and original deadline survive HTTP arrival reordering/delay.
+   *
+   * @generated from field: uint64 input_sequence = 8;
+   */
+  inputSequence: bigint;
+
+  /**
+   * @generated from field: int64 input_expires_at_unix_ns = 9;
+   */
+  inputExpiresAtUnixNs: bigint;
 };
 
 /**
@@ -282,7 +320,7 @@ export const LandCommandSchema: GenMessage<LandCommand> = /*@__PURE__*/
   messageDesc(file_orgcs_urp_v1_command, 13);
 
 /**
- * Web-selected operating mode. MANUAL is never set remotely: it follows the RC.
+ * Web-selected operating mode; selecting a mode never arms the vehicle.
  *
  * @generated from message orgcs.urp.v1.SetOperatingModeCommand
  */
@@ -326,6 +364,98 @@ export type SetParameterCommand = Message<"orgcs.urp.v1.SetParameterCommand"> & 
  */
 export const SetParameterCommandSchema: GenMessage<SetParameterCommand> = /*@__PURE__*/
   messageDesc(file_orgcs_urp_v1_command, 15);
+
+/**
+ * Starts the compass calibration, or cancels a running one (cancel = true).
+ * The edge refuses a start while armed or while a mission/manual drive is
+ * active; progress is reported as robot events calibration.*.
+ *
+ * @generated from message orgcs.urp.v1.CompassCalibrationCommand
+ */
+export type CompassCalibrationCommand = Message<"orgcs.urp.v1.CompassCalibrationCommand"> & {
+  /**
+   * @generated from field: bool cancel = 1;
+   */
+  cancel: boolean;
+};
+
+/**
+ * Describes the message orgcs.urp.v1.CompassCalibrationCommand.
+ * Use `create(CompassCalibrationCommandSchema)` to create a new message.
+ */
+export const CompassCalibrationCommandSchema: GenMessage<CompassCalibrationCommand> = /*@__PURE__*/
+  messageDesc(file_orgcs_urp_v1_command, 16);
+
+/**
+ * Align this robot's SLAM frame to a shared team frame (indoor, no GPS). The edge applies the
+ * 2D transform to its SLAM pose before feeding PX4 (external vision), so every robot aligned to
+ * the same reference reports positions in one frame. Valid only for the SLAM session it was
+ * computed in: when the robot's SLAM restarts, the edge stops feeding PX4 until re-aligned.
+ * Disarmed only. identity (all zero) with reference_robot_id = own id = "use my own frame".
+ *
+ * @generated from message orgcs.urp.v1.SetFrameAlignmentCommand
+ */
+export type SetFrameAlignmentCommand = Message<"orgcs.urp.v1.SetFrameAlignmentCommand"> & {
+  /**
+   * Pose of this robot's SLAM frame in the reference frame.
+   *
+   * @generated from field: double x_m = 1;
+   */
+  xM: number;
+
+  /**
+   * @generated from field: double y_m = 2;
+   */
+  yM: number;
+
+  /**
+   * @generated from field: double yaw_rad = 3;
+   */
+  yawRad: number;
+
+  /**
+   * Robot whose SLAM frame is the shared frame.
+   *
+   * @generated from field: string reference_robot_id = 4;
+   */
+  referenceRobotId: string;
+
+  /**
+   * This robot's SLAM session (reset counter) the transform was computed for.
+   *
+   * @generated from field: uint32 slam_session = 5;
+   */
+  slamSession: number;
+
+  /**
+   * Clear the alignment (back to the robot's own frame).
+   *
+   * @generated from field: bool clear = 6;
+   */
+  clear: boolean;
+};
+
+/**
+ * Describes the message orgcs.urp.v1.SetFrameAlignmentCommand.
+ * Use `create(SetFrameAlignmentCommandSchema)` to create a new message.
+ */
+export const SetFrameAlignmentCommandSchema: GenMessage<SetFrameAlignmentCommand> = /*@__PURE__*/
+  messageDesc(file_orgcs_urp_v1_command, 17);
+
+/**
+ * Clears only the 2D occupancy grid; SLAM and navigation frames keep running.
+ *
+ * @generated from message orgcs.urp.v1.ResetLocalMapCommand
+ */
+export type ResetLocalMapCommand = Message<"orgcs.urp.v1.ResetLocalMapCommand"> & {
+};
+
+/**
+ * Describes the message orgcs.urp.v1.ResetLocalMapCommand.
+ * Use `create(ResetLocalMapCommandSchema)` to create a new message.
+ */
+export const ResetLocalMapCommandSchema: GenMessage<ResetLocalMapCommand> = /*@__PURE__*/
+  messageDesc(file_orgcs_urp_v1_command, 18);
 
 /**
  * @generated from message orgcs.urp.v1.CommandEnvelope
@@ -473,6 +603,24 @@ export type CommandEnvelope = Message<"orgcs.urp.v1.CommandEnvelope"> & {
      */
     value: SetParameterCommand;
     case: "setParameter";
+  } | {
+    /**
+     * @generated from field: orgcs.urp.v1.CompassCalibrationCommand compass_calibration = 35;
+     */
+    value: CompassCalibrationCommand;
+    case: "compassCalibration";
+  } | {
+    /**
+     * @generated from field: orgcs.urp.v1.SetFrameAlignmentCommand set_frame_alignment = 36;
+     */
+    value: SetFrameAlignmentCommand;
+    case: "setFrameAlignment";
+  } | {
+    /**
+     * @generated from field: orgcs.urp.v1.ResetLocalMapCommand reset_local_map = 37;
+     */
+    value: ResetLocalMapCommand;
+    case: "resetLocalMap";
   } | { case: undefined; value?: undefined };
 };
 
@@ -481,7 +629,7 @@ export type CommandEnvelope = Message<"orgcs.urp.v1.CommandEnvelope"> & {
  * Use `create(CommandEnvelopeSchema)` to create a new message.
  */
 export const CommandEnvelopeSchema: GenMessage<CommandEnvelope> = /*@__PURE__*/
-  messageDesc(file_orgcs_urp_v1_command, 16);
+  messageDesc(file_orgcs_urp_v1_command, 19);
 
 /**
  * Reply to a command request; also published on robot.<id>.control.ack for
@@ -526,7 +674,7 @@ export type CommandAck = Message<"orgcs.urp.v1.CommandAck"> & {
  * Use `create(CommandAckSchema)` to create a new message.
  */
 export const CommandAckSchema: GenMessage<CommandAck> = /*@__PURE__*/
-  messageDesc(file_orgcs_urp_v1_command, 17);
+  messageDesc(file_orgcs_urp_v1_command, 20);
 
 /**
  * @generated from enum orgcs.urp.v1.LeaseAction
