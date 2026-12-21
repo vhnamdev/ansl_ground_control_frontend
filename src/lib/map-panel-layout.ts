@@ -3,7 +3,6 @@ export type PanelKind =
   | "camera"
   | "lidar"
   | "slam"
-  | "merged"
   | "cards"
   | "control"
   | "health"
@@ -37,7 +36,6 @@ const order: PanelKind[] = [
   "lidar",
   "camera",
   "slam",
-  "merged",
   "health",
   "events",
   "fleet",

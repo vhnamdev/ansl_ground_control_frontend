@@ -10,9 +10,8 @@ import {
 import {
   Activity,
   Gamepad2,
-  Layers,
+  ArrowLeftRight,
   HeartPulse,
-  Map as MapIcon,
   Radar,
   Route,
   UsersRound,
@@ -25,6 +24,7 @@ import {
 } from "lucide-react";
 import { useBackend, useFleet } from "@/lib/backend/store";
 import { useGcs } from "@/lib/store";
+import { useViewMode } from "@/lib/view-mode";
 import { useI18n } from "@/lib/i18n";
 import { currentTeleop } from "@/lib/backend/teleop";
 import { notify } from "@/lib/toast";
@@ -39,8 +39,6 @@ import { MissionProgress } from "./mission-progress";
 import { EventsPanel } from "./events-panel";
 import { TelemetryPanel } from "./telemetry-panel";
 import { LidarPanel } from "./lidar-panel";
-import { LocalMapPanel } from "./local-map-panel";
-import { MergedMapPanel } from "./merged-map-panel";
 import { useDraggableOverlay, type PanelKind } from "./use-draggable-overlay";
 
 const panels: {
@@ -78,20 +76,7 @@ const panels: {
     label: "LiDAR",
     move: "Move LiDAR panel",
   },
-  {
-    kind: "slam",
-    short: "Indoor",
-    icon: MapIcon,
-    label: "Indoor map",
-    move: "Move Indoor map panel",
-  },
-  {
-    kind: "merged",
-    short: "Merged",
-    icon: Layers,
-    label: "Merged map",
-    move: "Move Merged map panel",
-  },
+  // Owner 2026-12-12: Single robot shows no live SLAM; the merged map is the Indoor map tab.
   {
     kind: "fleet",
     short: "Fleet",
@@ -120,7 +105,6 @@ const defaults: Record<PanelKind, boolean> = {
   camera: true,
   lidar: true,
   slam: false,
-  merged: false,
   fleet: false,
   events: false,
   cards: true,
@@ -151,6 +135,8 @@ function MapPanel({
   onFocus,
   onCollapse,
   onClose,
+  onSwap,
+  swapped,
   children,
   summary,
 }: {
@@ -167,6 +153,9 @@ function MapPanel({
   onFocus: () => void;
   onCollapse: () => void;
   onClose: () => void;
+  /** Camera panel only: swap it with the map (picture-in-picture). */
+  onSwap?: () => void;
+  swapped?: boolean;
   children: ReactNode;
   summary?: ReactNode;
 }) {
@@ -178,6 +167,47 @@ function MapPanel({
     visible && !sheet,
     revision,
   );
+  // Native CSS resize writes inline width/height; keep them per viewer and panel.
+  const sizeKey = `ansl:map-panel-size:${viewer}:${kind}`;
+  useEffect(() => {
+    const el = mapContainer.current?.querySelector<HTMLElement>(
+      `.workspace-map-panel[data-panel="${kind}"]`,
+    );
+    if (!el) return;
+    let saved: { w: number; h: number } | null = null;
+    try {
+      saved = JSON.parse(localStorage.getItem(sizeKey) ?? "null");
+    } catch {}
+    const ok = !sheet && !!saved && saved.w > 0 && saved.h > 0;
+    el.style.width = ok ? `${saved!.w}px` : "";
+    el.style.height = ok ? `${saved!.h}px` : "";
+    el.toggleAttribute("data-sized", ok);
+    if (sheet) return;
+    let timer = 0;
+    const observer = new ResizeObserver(() => {
+      if (!el.style.width || el.dataset.collapsed === "true") return;
+      clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        const box = el.getBoundingClientRect();
+        if (!box.width || !box.height) return;
+        try {
+          localStorage.setItem(
+            sizeKey,
+            JSON.stringify({
+              w: Math.round(box.width),
+              h: Math.round(box.height),
+            }),
+          );
+        } catch {}
+        el.toggleAttribute("data-sized", true);
+      }, 300);
+    });
+    observer.observe(el);
+    return () => {
+      clearTimeout(timer);
+      observer.disconnect();
+    };
+  }, [mapContainer, kind, sizeKey, sheet, revision]);
   return (
     <section
       ref={overlay}
@@ -193,6 +223,17 @@ function MapPanel({
       <div {...handleProps} aria-label={tr(move)}>
         <GripVertical size={14} aria-hidden="true" />
         <strong>{tr(label)}</strong>
+        {onSwap && (
+          <button
+            type="button"
+            aria-label={tr("Swap map and camera")}
+            aria-pressed={!!swapped}
+            title={tr("Swap map and camera")}
+            onClick={onSwap}
+          >
+            <ArrowLeftRight size={16} />
+          </button>
+        )}
         <button
           type="button"
           aria-label={tr(collapsed ? "Expand panel" : "Collapse panel")}
@@ -214,7 +255,7 @@ function MapPanel({
 }
 
 /** A single workspace owns the sensor mounts, preventing duplicate browser streams. */
-const streamKinds: PanelKind[] = ["lidar", "slam", "merged"];
+const streamKinds: PanelKind[] = ["lidar", "slam"];
 
 export function MapWorkspacePanels({
   mapContainer,
@@ -225,8 +266,11 @@ export function MapWorkspacePanels({
 }) {
   const tr = useI18n();
   const robots = useFleet();
+  // GUI review T: the Commander view has no control panel, drive pad or keyboard teleop.
+  const [view] = useViewMode();
+  const commander = view === "commander";
   // Indoor tiles own the SLAM streams: the stream-holding map panels stay closed.
-  const indoor = useGcs((s) => s.mapType) === "indoor";
+  const indoor = useGcs((s) => s.mapType) !== "outdoor";
   const selectedId = useGcs((s) => s.selectedId);
   const robot = robots.find((r) => r.id === selectedId) ?? robots[0];
   const backend = useBackend((s) => s.mode) === "backend";
@@ -280,6 +324,17 @@ export function MapWorkspacePanels({
   };
   const showing = (kind: PanelKind) =>
     layout.visible[kind] && (!sheet || active === kind);
+  // Picture-in-picture: the map stays mounted; CSS shrinks it to a corner tile (the map's
+  // ResizeObserver calls map.resize()) and the camera panel fills the main area.
+  const [swap, setSwap] = useState(false);
+  const swapped = swap && showing("camera") && cameraAvailable;
+  useEffect(() => {
+    const el = mapContainer.current;
+    if (!el) return;
+    if (swapped) el.setAttribute("data-swap", "camera");
+    else el.removeAttribute("data-swap");
+    return () => el.removeAttribute("data-swap");
+  }, [mapContainer, swapped]);
   const close = (kind: PanelKind) => {
     if (kind === "control") currentTeleop()?.interrupt();
     save({ ...layout, visible: { ...layout.visible, [kind]: false } });
@@ -297,6 +352,7 @@ export function MapWorkspacePanels({
     for (const { kind } of panels) {
       try {
         localStorage.removeItem(`ansl:map-overlay:${viewer}:${kind}`);
+        localStorage.removeItem(`ansl:map-panel-size:${viewer}:${kind}`);
       } catch {}
     }
     save({ visible: { ...defaults }, collapsed: {} });
@@ -310,6 +366,15 @@ export function MapWorkspacePanels({
   useEffect(() => {
     if (!controlActive) currentTeleop()?.interrupt();
   }, [controlActive]);
+  // The robot cards' "open control panel" action.
+  useEffect(() => {
+    const open = () => {
+      if (!showing("control")) toggle("control");
+      else setActive("control");
+    };
+    window.addEventListener("ansl:open-control", open);
+    return () => window.removeEventListener("ansl:open-control", open);
+  });
   if (!robot) return null;
   return (
     <OverlayModalContext value={true}>
@@ -323,6 +388,7 @@ export function MapWorkspacePanels({
         >
           {panels
             .filter(({ kind }) => !(indoor && streamKinds.includes(kind)))
+            .filter(({ kind }) => !(commander && kind === "control"))
             .map(({ kind, label, short, icon: Icon }) => (
               <button
                 key={kind}
@@ -379,6 +445,47 @@ export function MapWorkspacePanels({
           // command/retry path. Its TeleopPanel unmounts whenever it is inactive.
           if (!visible && kind !== "control") return null;
           if (indoor && streamKinds.includes(kind)) return null;
+          if (commander && kind === "control") return null;
+          // GUI review G: the fleet missions panel is docked at the map's bottom edge.
+          if (kind === "fleet")
+            return (
+              <div
+                key={kind}
+                className="map-fleet-dock"
+                data-panel="fleet"
+                data-collapsed={collapsed}
+              >
+                <button
+                  type="button"
+                  className="icon-button fleet-dock-collapse"
+                  aria-label={tr(collapsed ? "Expand panel" : "Collapse panel")}
+                  aria-expanded={!collapsed}
+                  onClick={() =>
+                    save({
+                      ...layout,
+                      collapsed: { ...layout.collapsed, fleet: !collapsed },
+                    })
+                  }
+                >
+                  {collapsed ? (
+                    <ChevronUp size={16} />
+                  ) : (
+                    <ChevronDown size={16} />
+                  )}
+                </button>
+                {collapsed ? (
+                  <strong className="fleet-dock-title">
+                    {tr("Fleet missions")}
+                  </strong>
+                ) : backend ? (
+                  <FleetMissions dock />
+                ) : (
+                  <p className="muted">
+                    {tr("Connect a backend to control a robot.")}
+                  </p>
+                )}
+              </div>
+            );
           return (
             <MapPanel
               key={kind}
@@ -415,6 +522,19 @@ export function MapWorkspacePanels({
                 })
               }
               onClose={() => close(kind)}
+              onSwap={
+                kind === "camera" && cameraAvailable
+                  ? () => {
+                      if (!swap && layout.collapsed.camera)
+                        save({
+                          ...layout,
+                          collapsed: { ...layout.collapsed, camera: false },
+                        });
+                      setSwap(!swap);
+                    }
+                  : undefined
+              }
+              swapped={swapped}
             >
               {kind === "control" && backend && (
                 <div className="map-control-identity">
@@ -455,37 +575,15 @@ export function MapWorkspacePanels({
                     (backend && cameraAvailable ? (
                       <BackendCamera key={robot.id} robotId={robot.id} />
                     ) : (
-                      <p className="muted">{tr("No available camera")}</p>
+                      <p className="muted">
+                        {tr("No camera fitted on this robot")}
+                      </p>
                     ))}
                   {kind === "lidar" &&
                     (backend && robot.type === "UGV" ? (
                       <LidarPanel key={robot.id} robotId={robot.id} />
                     ) : (
-                      <p className="muted">{tr("No LiDAR data")}</p>
-                    ))}
-                  {kind === "slam" &&
-                    (backend ? (
-                      <LocalMapPanel key={robot.id} robotId={robot.id} />
-                    ) : (
-                      <p className="muted">
-                        {tr("No SLAM map from this robot yet")}
-                      </p>
-                    ))}
-                  {kind === "merged" &&
-                    (backend ? (
-                      <MergedMapPanel />
-                    ) : (
-                      <p className="muted">
-                        {tr("Connect a backend to control a robot.")}
-                      </p>
-                    ))}
-                  {kind === "fleet" &&
-                    (backend ? (
-                      <FleetMissions compact />
-                    ) : (
-                      <p className="muted">
-                        {tr("Connect a backend to control a robot.")}
-                      </p>
+                      <p className="muted">{tr("No LiDAR on this robot")}</p>
                     ))}
                   {kind === "events" &&
                     (backend ? (

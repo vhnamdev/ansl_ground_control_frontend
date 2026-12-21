@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file orgcs/urp/v1/health.proto.
  */
 export const file_orgcs_urp_v1_health: GenFile = /*@__PURE__*/
-  fileDesc("Chlvcmdjcy91cnAvdjEvaGVhbHRoLnByb3RvEgxvcmdjcy51cnAudjEi/gEKC0xpbmtNZXRyaWNzEhEKCWxpbmtfdHlwZRgBIAEoCRITCgZydHRfbXMYAiABKAFIAIgBARIgChNwYWNrZXRfbG9zc19wZXJjZW50GAMgASgBSAGIAQESFQoIcnNzaV9kYm0YBCABKAFIAogBARIbCg50eF9ieXRlc19wZXJfcxgFIAEoAUgDiAEBEhsKDnJ4X2J5dGVzX3Blcl9zGAYgASgBSASIAQFCCQoHX3J0dF9tc0IWChRfcGFja2V0X2xvc3NfcGVyY2VudEILCglfcnNzaV9kYm1CEQoPX3R4X2J5dGVzX3Blcl9zQhEKD19yeF9ieXRlc19wZXJfcyI/Cg1BZGFwdGVyU3RhdHVzEgwKBG5hbWUYASABKAkSDwoHaGVhbHRoeRgCIAEoCBIPCgdtZXNzYWdlGAMgASgJIoABCgxTZW5zb3JIZWFsdGgSEQoJc2Vuc29yX2lkGAEgASgJEjAKDGF2YWlsYWJpbGl0eRgCIAEoDjIaLm9yZ2NzLnVycC52MS5BdmFpbGFiaWxpdHkSDwoHcmF0ZV9oehgDIAEoARIaChJsYXN0X3VwZGF0ZV9hZ2VfbXMYBCABKAMi0wIKDEhlYWx0aFJlcG9ydBIkCgZoZWFkZXIYASABKAsyFC5vcmdjcy51cnAudjEuSGVhZGVyEhgKC2NwdV9wZXJjZW50GAIgASgBSACIAQESGwoObWVtb3J5X3BlcmNlbnQYAyABKAFIAYgBARIaCg10ZW1wZXJhdHVyZV9jGAQgASgBSAKIAQESJwoEbGluaxgFIAEoCzIZLm9yZ2NzLnVycC52MS5MaW5rTWV0cmljcxItCghhZGFwdGVycxgGIAMoCzIbLm9yZ2NzLnVycC52MS5BZGFwdGVyU3RhdHVzEisKB3NlbnNvcnMYByADKAsyGi5vcmdjcy51cnAudjEuU2Vuc29ySGVhbHRoEhAKCHVwdGltZV9zGAggASgDQg4KDF9jcHVfcGVyY2VudEIRCg9fbWVtb3J5X3BlcmNlbnRCEAoOX3RlbXBlcmF0dXJlX2NiBnByb3RvMw", [file_orgcs_urp_v1_common]);
+  fileDesc("Chlvcmdjcy91cnAvdjEvaGVhbHRoLnByb3RvEgxvcmdjcy51cnAudjEi2wIKC0xpbmtNZXRyaWNzEhEKCWxpbmtfdHlwZRgBIAEoCRITCgZydHRfbXMYAiABKAFIAIgBARIgChNwYWNrZXRfbG9zc19wZXJjZW50GAMgASgBSAGIAQESFQoIcnNzaV9kYm0YBCABKAFIAogBARIbCg50eF9ieXRlc19wZXJfcxgFIAEoAUgDiAEBEhsKDnJ4X2J5dGVzX3Blcl9zGAYgASgBSASIAQESFgoOaW50ZXJmYWNlX25hbWUYByABKAkSFAoMbmV0d29ya19uYW1lGAggASgJEi0KCWxvc3RfbGluaxgJIAEoCzIaLm9yZ2NzLnVycC52MS5Mb3N0TGlua0luZm9CCQoHX3J0dF9tc0IWChRfcGFja2V0X2xvc3NfcGVyY2VudEILCglfcnNzaV9kYm1CEQoPX3R4X2J5dGVzX3Blcl9zQhEKD19yeF9ieXRlc19wZXJfcyI7Cg1GYWlsc2FmZVBhcmFtEgwKBG5hbWUYASABKAkSDQoFdmFsdWUYAiABKAESDQoFbGFiZWwYAyABKAkihwEKDExvc3RMaW5rSW5mbxITCgtlZGdlX2FjdGlvbhgBIAEoCRIXCg9lZGdlX3RpbWVvdXRfbXMYAiABKA0SGAoQZWRnZV9kZXNjcmlwdGlvbhgDIAEoCRIvCgpweDRfcGFyYW1zGAQgAygLMhsub3JnY3MudXJwLnYxLkZhaWxzYWZlUGFyYW0iPwoNQWRhcHRlclN0YXR1cxIMCgRuYW1lGAEgASgJEg8KB2hlYWx0aHkYAiABKAgSDwoHbWVzc2FnZRgDIAEoCSKAAQoMU2Vuc29ySGVhbHRoEhEKCXNlbnNvcl9pZBgBIAEoCRIwCgxhdmFpbGFiaWxpdHkYAiABKA4yGi5vcmdjcy51cnAudjEuQXZhaWxhYmlsaXR5Eg8KB3JhdGVfaHoYAyABKAESGgoSbGFzdF91cGRhdGVfYWdlX21zGAQgASgDItMCCgxIZWFsdGhSZXBvcnQSJAoGaGVhZGVyGAEgASgLMhQub3JnY3MudXJwLnYxLkhlYWRlchIYCgtjcHVfcGVyY2VudBgCIAEoAUgAiAEBEhsKDm1lbW9yeV9wZXJjZW50GAMgASgBSAGIAQESGgoNdGVtcGVyYXR1cmVfYxgEIAEoAUgCiAEBEicKBGxpbmsYBSABKAsyGS5vcmdjcy51cnAudjEuTGlua01ldHJpY3MSLQoIYWRhcHRlcnMYBiADKAsyGy5vcmdjcy51cnAudjEuQWRhcHRlclN0YXR1cxIrCgdzZW5zb3JzGAcgAygLMhoub3JnY3MudXJwLnYxLlNlbnNvckhlYWx0aBIQCgh1cHRpbWVfcxgIIAEoA0IOCgxfY3B1X3BlcmNlbnRCEQoPX21lbW9yeV9wZXJjZW50QhAKDl90ZW1wZXJhdHVyZV9jYgZwcm90bzM", [file_orgcs_urp_v1_common]);
 
 /**
  * Optional scalars: absent means "not measured"; present 0 is a real measurement.
@@ -53,6 +53,26 @@ export type LinkMetrics = Message<"orgcs.urp.v1.LinkMetrics"> & {
    * @generated from field: optional double rx_bytes_per_s = 6;
    */
   rxBytesPerS?: number | undefined;
+
+  /**
+   * Network interface carrying the route to the server (e.g. "wlan0"), and for
+   * wifi the SSID. Empty = unknown. A phone hotspot joined over wifi is "wifi".
+   *
+   * @generated from field: string interface_name = 7;
+   */
+  interfaceName: string;
+
+  /**
+   * @generated from field: string network_name = 8;
+   */
+  networkName: string;
+
+  /**
+   * What the vehicle does when the GCS link is lost. Unset when not reported.
+   *
+   * @generated from field: orgcs.urp.v1.LostLinkInfo lost_link = 9;
+   */
+  lostLink?: LostLinkInfo | undefined;
 };
 
 /**
@@ -61,6 +81,76 @@ export type LinkMetrics = Message<"orgcs.urp.v1.LinkMetrics"> & {
  */
 export const LinkMetricsSchema: GenMessage<LinkMetrics> = /*@__PURE__*/
   messageDesc(file_orgcs_urp_v1_health, 0);
+
+/**
+ * One PX4 failsafe parameter: raw value plus a human label decoded from the
+ * PX4 1.14 parameter reference.
+ *
+ * @generated from message orgcs.urp.v1.FailsafeParam
+ */
+export type FailsafeParam = Message<"orgcs.urp.v1.FailsafeParam"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * @generated from field: double value = 2;
+   */
+  value: number;
+
+  /**
+   * @generated from field: string label = 3;
+   */
+  label: string;
+};
+
+/**
+ * Describes the message orgcs.urp.v1.FailsafeParam.
+ * Use `create(FailsafeParamSchema)` to create a new message.
+ */
+export const FailsafeParamSchema: GenMessage<FailsafeParam> = /*@__PURE__*/
+  messageDesc(file_orgcs_urp_v1_health, 1);
+
+/**
+ * @generated from message orgcs.urp.v1.LostLinkInfo
+ */
+export type LostLinkInfo = Message<"orgcs.urp.v1.LostLinkInfo"> & {
+  /**
+   * The edge agent's own reaction to losing its server (NATS) connection.
+   *
+   * "hold"
+   *
+   * @generated from field: string edge_action = 1;
+   */
+  edgeAction: string;
+
+  /**
+   * Delay before the edge acts; 0 = immediately on disconnect.
+   *
+   * @generated from field: uint32 edge_timeout_ms = 2;
+   */
+  edgeTimeoutMs: number;
+
+  /**
+   * @generated from field: string edge_description = 3;
+   */
+  edgeDescription: string;
+
+  /**
+   * Autopilot data-link / RC-loss failsafe parameters, only those PX4 answered.
+   *
+   * @generated from field: repeated orgcs.urp.v1.FailsafeParam px4_params = 4;
+   */
+  px4Params: FailsafeParam[];
+};
+
+/**
+ * Describes the message orgcs.urp.v1.LostLinkInfo.
+ * Use `create(LostLinkInfoSchema)` to create a new message.
+ */
+export const LostLinkInfoSchema: GenMessage<LostLinkInfo> = /*@__PURE__*/
+  messageDesc(file_orgcs_urp_v1_health, 2);
 
 /**
  * @generated from message orgcs.urp.v1.AdapterStatus
@@ -87,7 +177,7 @@ export type AdapterStatus = Message<"orgcs.urp.v1.AdapterStatus"> & {
  * Use `create(AdapterStatusSchema)` to create a new message.
  */
 export const AdapterStatusSchema: GenMessage<AdapterStatus> = /*@__PURE__*/
-  messageDesc(file_orgcs_urp_v1_health, 1);
+  messageDesc(file_orgcs_urp_v1_health, 3);
 
 /**
  * @generated from message orgcs.urp.v1.SensorHealth
@@ -119,7 +209,7 @@ export type SensorHealth = Message<"orgcs.urp.v1.SensorHealth"> & {
  * Use `create(SensorHealthSchema)` to create a new message.
  */
 export const SensorHealthSchema: GenMessage<SensorHealth> = /*@__PURE__*/
-  messageDesc(file_orgcs_urp_v1_health, 2);
+  messageDesc(file_orgcs_urp_v1_health, 4);
 
 /**
  * Published on robot.<id>.health at ~1 Hz. Doubles as the heartbeat.
@@ -173,5 +263,5 @@ export type HealthReport = Message<"orgcs.urp.v1.HealthReport"> & {
  * Use `create(HealthReportSchema)` to create a new message.
  */
 export const HealthReportSchema: GenMessage<HealthReport> = /*@__PURE__*/
-  messageDesc(file_orgcs_urp_v1_health, 3);
+  messageDesc(file_orgcs_urp_v1_health, 5);
 

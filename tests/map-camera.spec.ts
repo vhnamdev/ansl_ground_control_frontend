@@ -36,7 +36,7 @@ test("no camera stream for a robot without cameras", async ({ page }) => {
     0,
   );
   await expect(page.locator(".map-camera-overlay")).toContainText(
-    "No available camera",
+    "No camera fitted on this robot",
   );
   await expect(
     page.getByRole("button", { name: "Camera", exact: true }),

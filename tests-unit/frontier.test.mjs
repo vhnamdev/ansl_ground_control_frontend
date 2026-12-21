@@ -194,6 +194,9 @@ test("clearBehind: free band yes, wall or unknown behind no", () => {
   assert.equal(clearBehind(g, 2, 3, 0, 0.3, 1.0, 0.3), true);
   assert.equal(clearBehind(g, 0.8, 3, 0, 0.3, 1.0, 0.3), false); // wall behind
   assert.equal(clearBehind(g, 3, 3, Math.PI, 0.3, 1.5, 0.3), false); // unknown behind (x>4)
+  // allowUnknown: unknown (and off-map) is fine, a mapped wall still blocks.
+  assert.equal(clearBehind(g, 3, 3, Math.PI, 0.3, 1.5, 0.3, 0, true), true);
+  assert.equal(clearBehind(g, 0.8, 3, 0, 0.3, 1.0, 0.3, 0, true), false);
 });
 
 test("clearBehind ignores only footprint cells; the rest of the entire rear band must be free", () => {

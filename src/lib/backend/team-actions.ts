@@ -9,18 +9,28 @@ import {
 import { AltitudeReference, VehicleType } from "@/gen/orgcs/urp/v1/common_pb";
 import { CommandKind, MissionItemKind } from "@/gen/orgcs/urp/v1/identity_pb";
 import { OperatingMode } from "@/gen/orgcs/urp/v1/state_pb";
+import { MissionRunState } from "@/gen/orgcs/urp/v1/mission_pb";
 import type { InterpretResponse } from "@/gen/orgcs/api/v1/team_service_pb";
 import { lawnmower, type SurveyItem } from "@/lib/team-survey";
 import { routeOf } from "./team-route";
 import { nextPinId } from "@/lib/team-explain";
-import { teamRobotIds, useTeam, type Proposal } from "@/lib/team-store";
-import { newRequestId, useBackend } from "./store";
+import {
+  dropTeamRoutes,
+  pushChat,
+  teamRobotIds,
+  useTeam,
+  type ChatMsg,
+  type Proposal,
+} from "@/lib/team-store";
+import { dismissRuns, newRequestId, useBackend } from "./store";
+import { captureThumb } from "./detection-thumb";
 import {
   fleetLease,
   releaseFleetLease,
   retainFleetLease,
 } from "./fleet-mission-session";
 import { missionStartBlock } from "./mission-readiness";
+import { checksBlock } from "@/lib/robot-checks";
 import {
   commandAllowedInMode,
   commandKinds,
@@ -28,12 +38,7 @@ import {
 } from "@/lib/robot-contract";
 import { webSelectableModes } from "@/lib/manual-authority";
 import { parseFrameStatus } from "@/lib/frame-alignment";
-import {
-  autoExploreBlock,
-  cancelAutoExplore,
-  isExploreCommand,
-  startAutoExplore,
-} from "./auto-explore";
+import { cancelAutoExplore, startAutoExplore } from "./auto-explore";
 
 export const SURVEY_ALT_M = 30;
 export const SURVEY_SPACING_M = 20;
@@ -72,7 +77,22 @@ const detectionList = () =>
     .detections.map((d) => ({ ...d, confidence: d.confidence ?? 0 }));
 const areaList = () =>
   useTeam.getState().area.map(([lat, lon]) => ({ lat, lon }));
-const SENDABLE = ["hold", "return_home", "scout_area", "survey_area", "go_to"];
+const SENDABLE = [
+  "hold",
+  "return_home",
+  "scout_area",
+  "survey_area",
+  "go_to",
+  "explore",
+  "takeoff",
+  "land",
+  "pause_mission",
+  "resume_mission",
+  "orbit",
+  "spiral_search",
+  "patrol",
+  "deliver",
+];
 let cardSeq = 0;
 
 function robotLatLon(id: string): [number, number] | undefined {
@@ -81,30 +101,84 @@ function robotLatLon(id: string): [number, number] | undefined {
 }
 
 /** Interpret text in the current session. */
-export async function interpretText(text: string) {
+export async function interpretText(text: string, approve = false) {
   const t = useTeam.getState();
-  // Ground exploration uses independent local maps; UAV exploration stays with the coordinator.
-  if (isExploreCommand(text) && teamRobotIds().every((id) => !isUav(id))) {
-    const block = autoExploreBlock();
-    t.patch({
-      reply:
-        block ??
-        "Auto explore started: each robot explores its own start sector, then returns home.",
+  pushChat({ role: "user", text });
+  // Every command goes to the AI coordinator; for a ground team "explore" comes back as explore tasks.
+  let res: InterpretResponse;
+  t.patch({ interpreting: true });
+  try {
+    res = await api().team.interpret({
+      text,
+      lang: "auto",
+      sessionId: t.sessionId,
+      team: teamMembers(),
+      detections: detectionList(),
+      area: areaList(),
+      pending: t.proposals.some((p) => p.state === "pending"),
     });
-    if (!block)
-      void startAutoExplore().catch((e) => t.patch({ reply: String(e) }));
-    return;
+  } catch (e) {
+    pushChat({
+      role: "ai",
+      outcome: "error",
+      text: e instanceof Error ? e.message : String(e),
+    });
+    throw e;
+  } finally {
+    useTeam.getState().patch({ interpreting: false });
   }
-  const res = await api().team.interpret({
-    text,
-    lang: "auto",
-    sessionId: t.sessionId,
-    team: teamMembers(),
-    detections: detectionList(),
-    area: areaList(),
-    pending: t.proposals.some((p) => p.state === "pending"),
-  });
-  await applyResult(res, text, true);
+  pushChat(aiChat(res));
+  // approve: the task waits for the operator even when the AI normally sends by itself.
+  await applyResult(res, text, true, !approve);
+}
+
+/** GUI review M: choose plan B or C. The answer replaces the pending proposals; a 400 means the options expired. */
+export async function selectPlanOption(id: string) {
+  const t = useTeam.getState();
+  if (id === t.selectedOption) return;
+  try {
+    const res = await api().team.interpret({
+      text: "",
+      lang: "auto",
+      sessionId: t.sessionId,
+      team: teamMembers(),
+      detections: detectionList(),
+      area: areaList(),
+      selectOption: id,
+    });
+    await applyResult(res, "select:" + id, true, false);
+    useTeam.getState().patch({
+      options: t.options,
+      selectedOption: id,
+      optionsNote: "",
+    });
+  } catch {
+    useTeam.getState().patch({
+      options: [],
+      optionsNote: "Plans changed, ask again",
+    });
+  }
+}
+
+/** What the operator should read for one AI answer: the reply, what was understood, and the tasks. */
+export function aiChat(res: InterpretResponse): Omit<ChatMsg, "id" | "at"> {
+  const n = res.nlu;
+  const understood = n
+    ? [
+        n.acts.map((a) => `${a.name} ${a.score.toFixed(2)}`).join(", "),
+        n.slots.map((s) => `${s.label}="${s.text}"`).join(", "),
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : "";
+  return {
+    role: "ai",
+    text: res.reply,
+    outcome: res.outcome,
+    source: n?.source || res.source,
+    understood,
+    tasks: res.proposals.map((p) => `${p.tool} → ${p.robotId || "team"}`),
+  };
 }
 
 let catalogLoad: { sessionId: string; done: Promise<void> } | undefined;
@@ -159,6 +233,7 @@ export async function applyResult(
   res: InterpretResponse,
   input = "",
   typed = false,
+  autoSend = true,
 ) {
   const t = useTeam.getState();
   // Local exploration owns its routes and explanation while its two loops are active.
@@ -170,6 +245,7 @@ export async function applyResult(
         !t.proposals.some(
           (p) =>
             p.state === "pending" &&
+            !(p.pid && res.superseded.includes(p.pid)) &&
             p.tool === k.tool &&
             p.robotId === k.robotId &&
             JSON.stringify(p.args) === JSON.stringify(k.args ?? {}),
@@ -183,6 +259,7 @@ export async function applyResult(
       text: `${k.tool} → ${k.robotId || "team"}`,
       reason: k.reason,
       pid: k.id,
+      after: k.after,
       route: (() => {
         const r = routeOf((k.args ?? {}) as Record<string, unknown>);
         const at = robotLatLon(k.robotId);
@@ -192,6 +269,13 @@ export async function applyResult(
       state: "pending" as const,
     }));
   t.patch({
+    ...(typed && fresh.length ? { planAt: Date.now() } : {}),
+    // Plan options last until the next typed answer or real event; map ticks keep them.
+    ...(typed
+      ? { options: res.options, selectedOption: "A", optionsNote: "" }
+      : input !== "map.tick"
+        ? { options: [] }
+        : {}),
     // An event answer may carry no reply: keep what the user last read.
     reply: res.reply || t.reply,
     goal: res.goal?.name ?? t.goal,
@@ -223,18 +307,94 @@ export async function applyResult(
     await stopTeam();
     return;
   }
-  // The coordinator dispatches what robot events trigger (UAV found someone, a route
-  // got blocked); typed commands still wait for Send. Real robots always wait.
-  if (input && !typed && useTeam.getState().autoDispatch)
-    for (const p of fresh)
-      if (p.sendable && isSimulated(p.robotId)) void dispatch(p.id);
+  // Operator command -> AI assigned onboard exploration: robots store the task and drive themselves.
+  const explore = fresh.filter((p) => p.tool === "explore");
+  if (typed && explore.length) {
+    const ids = [...new Set(explore.map((p) => p.robotId))];
+    const mark = (state: "done" | "error", message = "") =>
+      useTeam.getState().patch({
+        proposals: useTeam
+          .getState()
+          .proposals.map((p) =>
+            explore.some((e) => e.id === p.id) ? { ...p, state, message } : p,
+          ),
+      });
+    mark("done");
+    void startAutoExplore(ids).catch((e) => {
+      mark("error", String(e instanceof Error ? e.message : e));
+      useTeam
+        .getState()
+        .patch({ reply: String(e instanceof Error ? e.message : e) });
+    });
+    return;
+  }
+  // Owner 2026-12-07: "the AI coordinates everything, I only chat": typed and event-driven tasks are sent
+  // without Send (real robots too). Steps with `after` wait until the earlier step finished on its robot.
+  if (autoSend && useTeam.getState().autoDispatch) pumpDispatch();
+}
+
+/** GUI review N: audit the approval of the pending plan. Fire and forget: never blocks or fails the dispatch. */
+export function approveAndDispatch() {
+  const t = useTeam.getState();
+  const pending = t.proposals.filter(
+    (p) => p.sendable && p.state === "pending",
+  );
+  const proposalIds = pending.flatMap((p) => (p.pid ? [p.pid] : []));
+  const robotIds = [...new Set(pending.map((p) => p.robotId).filter(Boolean))];
+  const planOptionId = t.options.length ? t.selectedOption : "";
+  const sessionId = t.sessionId;
+  pumpDispatch();
+  if (!sessionId || !proposalIds.length) return;
+  try {
+    api()
+      .team.recordApproval({ sessionId, proposalIds, robotIds, planOptionId })
+      .catch((e) => console.warn("recordApproval failed", e));
+  } catch (e) {
+    console.warn("recordApproval failed", e);
+  }
+}
+
+/** A robot is still doing the step it was sent: its mission runs, or PX4 is taking off / landing. */
+function robotBusy(id: string) {
+  const st = useBackend.getState().snapshots[id]?.state;
+  return (
+    st?.mission?.state === MissionRunState.ACTIVE ||
+    ["TAKEOFF", "LAND"].includes(st?.mode?.mode ?? "")
+  );
+}
+
+/** Sends every pending task whose earlier steps are sent and finished. Safe to call often. */
+export function pumpDispatch() {
+  const all = useTeam.getState().proposals;
+  let waiting = false;
+  for (const p of all) {
+    if (!p.sendable || p.state !== "pending") continue;
+    const before = (p.after ?? []).map((pid) => all.find((q) => q.pid === pid));
+    if (before.some((q) => q && q.state === "error")) continue; // a failed step stops the rest of the chain
+    if (
+      before.every((q) => !q || (q.state === "done" && !robotBusy(q.robotId)))
+    )
+      void dispatch(p.id).then(pumpDispatch);
+    else waiting = true;
+  }
+  if (waiting) watchTelemetry();
+}
+
+// A step waits for its robot to finish: re-check as telemetry arrives (subscribed once, throttled).
+let watching = false;
+let lastPump = 0;
+function watchTelemetry() {
+  if (watching) return;
+  watching = true;
+  useBackend.subscribe(() => {
+    if (!useTeam.getState().autoDispatch || Date.now() - lastPump < 500) return;
+    lastPump = Date.now();
+    pumpDispatch();
+  });
 }
 
 const isUav = (id: string) =>
   useBackend.getState().registry[id]?.vehicleType === VehicleType.UAV;
-
-const isSimulated = (id: string) =>
-  !!useBackend.getState().registry[id]?.identity?.simulated;
 
 /** Sends one card and tracks its state on the card. */
 export async function dispatch(id: string) {
@@ -268,6 +428,9 @@ function api() {
 export async function startTeam() {
   const ids = teamRobotIds();
   if (!ids.length) throw new Error("Pick at least one robot.");
+  // Owner (2026-12-07): never start with a dead LiDAR / CA link / service; say which one.
+  const block = checksBlock(ids, useBackend.getState().health);
+  if (block) throw new Error(block);
   const got: string[] = [];
   for (const id of ids) {
     try {
@@ -297,6 +460,7 @@ export async function startTeam() {
   }
   useTeam.getState().patch({
     started: true,
+    mergeReady: false,
     sessionId,
     // Known position: pins placed before Start stay. Explore starts from nothing:
     // targets only appear once a robot reports them.
@@ -305,6 +469,8 @@ export async function startTeam() {
         ? useTeam.getState().detections.filter((d) => d.id.startsWith("pin-"))
         : [],
     proposals: [],
+    feedback: [],
+    planAt: 0,
     explain: undefined,
     catalog: undefined,
     reply: "",
@@ -312,6 +478,8 @@ export async function startTeam() {
     plan: [],
     trace: [],
     map: undefined,
+    explore: undefined,
+    onboard: undefined,
   });
 }
 
@@ -320,17 +488,79 @@ export async function endTeam() {
   await Promise.all(teamRobotIds().map(releaseFleetLease));
   useTeam.getState().patch({
     started: false,
+    mergeReady: true,
     sessionId: "",
     proposals: [],
     plan: [],
     trace: [],
+    onboard: undefined,
+    explore: undefined,
   });
 }
 
 /** stop_motion to every given robot (default: the team). No lease, no confirmation. */
 export async function stopTeam(ids = teamRobotIds()) {
   cancelAutoExplore();
-  await sendStop(ids);
+  const stopping = sendStop(ids); // STOP goes out before any cleanup can fail
+  try {
+    // Operator stop: the team's routes and runs leave the map (pending cards stay).
+    dismissRuns(ids);
+    dropTeamRoutes(ids);
+  } catch {
+    // map cleanup never blocks STOP
+  }
+  try {
+    await stopping;
+  } finally {
+    await disarmGround(ids);
+  }
+}
+
+/** Owner (2026-12-07): the Stop team button also puts ground robots back in MANUAL and ends the team. */
+export async function stopAndEndTeam(ids = teamRobotIds()) {
+  try {
+    await stopTeam(ids);
+  } finally {
+    if (useTeam.getState().started) {
+      await setGroundManual(ids);
+      await endTeam();
+    }
+  }
+}
+
+/** The fleet lease, else the operator's single-robot lease on that robot. */
+const leaseFor = (robotId: string) => {
+  const own = useBackend.getState().lease;
+  return (
+    fleetLease(robotId)?.leaseId ??
+    (own?.robotId === robotId &&
+    own.operatorId === useBackend.getState().principal?.subject
+      ? own.leaseId
+      : undefined)
+  );
+};
+
+/** Puts leased ground robots back in MANUAL; failures are ignored so they never mask a STOP. */
+export async function setGroundManual(ids: string[]) {
+  await Promise.allSettled(
+    ids
+      .filter((id) => !isUav(id) && leaseFor(id))
+      .map((id) =>
+        issue(id, {
+          case: "setOperatingMode",
+          value: { mode: OperatingMode.MANUAL },
+        }),
+      ),
+  );
+}
+
+/** The UGV firmware keeps driving on the CA command in PX4 HOLD, so an operator stop also disarms ground robots. */
+export async function disarmGround(ids: string[]) {
+  await Promise.allSettled(
+    ids
+      .filter((id) => !isUav(id))
+      .map((id) => issue(id, { case: "disarm", value: {} })),
+  );
 }
 
 /** STOP without a lease or capability/mode check (the server and edge always accept it). */
@@ -347,7 +577,13 @@ export async function sendStop(ids: string[]) {
       }),
     ),
   );
-  const failed = ids.filter((_, i) => results[i].status === "rejected");
+  // A REJECTED/FAILED/TIMEOUT status is a failed STOP, not only a thrown call.
+  const failed = ids.filter((_, i) => {
+    const r = results[i];
+    if (r.status === "rejected") return true;
+    const st = r.value.command?.status;
+    return st !== CommandStatus.APPLIED && st !== CommandStatus.ACCEPTED;
+  });
   if (failed.length) throw new Error(`STOP failed for ${failed.join(", ")}`);
 }
 
@@ -359,7 +595,7 @@ export async function issue(
   signal?: AbortSignal,
 ) {
   signal?.throwIfAborted();
-  const leaseId = fleetLease(robotId)?.leaseId;
+  const leaseId = leaseFor(robotId);
   if (!leaseId)
     throw new Error(`Control of ${robotId} was lost: restart the team.`);
   const state = useBackend.getState();
@@ -399,13 +635,104 @@ function isAligned(robotId: string) {
   );
 }
 
+/** Arms (MANUAL first when PX4 needs it) and selects Mission mode; no mission is started. */
+export async function armInMissionMode(robotId: string, signal?: AbortSignal) {
+  const check = () => signal?.throwIfAborted();
+  const raw = useBackend.getState().registry[robotId];
+  const live = () => useBackend.getState().snapshots[robotId]?.state?.mode;
+  const waitFor = async (ok: () => boolean, what: string) => {
+    for (let i = 0; i < 30; i++) {
+      check();
+      if (ok()) return;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    throw new Error(what);
+  };
+  if (!live()?.armed) {
+    if (!supportsCommand(raw, CommandKind.ARM))
+      throw new Error("Arm the robot with the RC transmitter first.");
+    if (webSelectableModes(raw)) {
+      // Already in PX4 MANUAL (e.g. left there disarmed, or the edge restarted), the edge skips
+      // its manual preparation and PX4 refuses to arm (TEMPORARILY_REJECTED, failsafe latched):
+      // HOLD first, so selecting MANUAL below runs the full preparation.
+      if (live()?.mode === "MANUAL") {
+        await issue(
+          robotId,
+          { case: "setMode", value: { mode: "HOLD" } },
+          signal,
+        );
+        await waitFor(
+          () => live()?.mode === "HOLD",
+          "PX4 did not leave MANUAL before arming.",
+        );
+      }
+      await issue(
+        robotId,
+        {
+          case: "setOperatingMode",
+          value: { mode: OperatingMode.MANUAL },
+        },
+        signal,
+      );
+      await waitFor(
+        () => live()?.mode === "MANUAL",
+        "PX4 did not enter MANUAL for arming.",
+      );
+      // Let the web manual input reach PX4 before the arming checks run.
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+    check();
+    try {
+      try {
+        await issue(robotId, { case: "arm", value: {} }, signal);
+      } catch (e) {
+        // PX4 answers TEMPORARILY_REJECTED while a check is still settling: one retry.
+        if (!String(e).includes("TEMPORARILY_REJECTED")) throw e;
+        await new Promise((r) => setTimeout(r, 1500));
+        check();
+        await issue(robotId, { case: "arm", value: {} }, signal);
+      }
+    } catch (e) {
+      // Never leave it disarmed in MANUAL without RC (failsafe latches, next arm fails too).
+      if (webSelectableModes(raw))
+        await issue(robotId, {
+          case: "setMode",
+          value: { mode: "HOLD" },
+        }).catch(() => undefined);
+      throw e;
+    }
+    await waitFor(() => !!live()?.armed, "The robot did not report armed.");
+  }
+  check();
+  if (live()?.operatingMode !== OperatingMode.MISSION)
+    await issue(
+      robotId,
+      {
+        case: "setOperatingMode",
+        value: { mode: OperatingMode.MISSION },
+      },
+      signal,
+    );
+  check();
+}
+
 /** Uploads, arms if needed and starts the route; returns the mission id. */
 export async function runMission(
   robotId: string,
   name: string,
   items: SurveyItem[],
   speedMps = 0,
-  options: { signal?: AbortSignal; acceptanceRadiusM?: number } = {},
+  options: {
+    signal?: AbortSignal;
+    acceptanceRadiusM?: number;
+    holdS?: number;
+    /** Upload and arm but do not start: the caller starts it with this upload. */
+    deferStart?: (up: {
+      missionId: string;
+      version: number;
+      checksum: string;
+    }) => void;
+  } = {},
 ) {
   const { signal } = options;
   const check = () => signal?.throwIfAborted();
@@ -448,7 +775,11 @@ export async function runMission(
                   : AltitudeReference.UNSPECIFIED,
               },
             }),
-        ...(i.kind === "loiter" ? { holdS: 30 } : {}),
+        ...(i.kind === "loiter"
+          ? { holdS: 30 }
+          : i.kind === "waypoint" && options.holdS
+            ? { holdS: options.holdS }
+            : {}),
       })),
   });
   const created = await a.mission.createMission({ plan }, { signal });
@@ -487,86 +818,34 @@ export async function runMission(
     );
   const block = missionStartBlock(useBackend.getState(), robotId, up);
   if (block) throw new Error(block);
-  const live = () => useBackend.getState().snapshots[robotId]?.state?.mode;
-  const waitFor = async (ok: () => boolean, what: string) => {
-    for (let i = 0; i < 30; i++) {
-      check();
-      if (ok()) return;
-      await new Promise((r) => setTimeout(r, 100));
-    }
-    throw new Error(what);
-  };
-  if (!live()?.armed) {
-    if (!supportsCommand(raw, CommandKind.ARM))
-      throw new Error("Arm the robot with the RC transmitter first.");
-    if (webSelectableModes(raw)) {
-      // Already in PX4 MANUAL (e.g. left there disarmed, or the edge restarted), the edge skips
-      // its manual preparation and PX4 refuses to arm (TEMPORARILY_REJECTED, failsafe latched):
-      // HOLD first, so selecting MANUAL below runs the full preparation.
-      if (live()?.mode === "MANUAL") {
-        await issue(robotId, { case: "setMode", value: { mode: "HOLD" } }, signal);
-        await waitFor(
-          () => live()?.mode === "HOLD",
-          "PX4 did not leave MANUAL before arming.",
-        );
-      }
-      await issue(
-        robotId,
-        {
-          case: "setOperatingMode",
-          value: { mode: OperatingMode.MANUAL },
-        },
-        signal,
-      );
-      await waitFor(
-        () => live()?.mode === "MANUAL",
-        "PX4 did not enter MANUAL for arming.",
-      );
-      // Let the web manual input reach PX4 before the arming checks run.
-      await new Promise((r) => setTimeout(r, 1000));
-    }
-    check();
-    try {
-      try {
-        await issue(robotId, { case: "arm", value: {} }, signal);
-      } catch (e) {
-        // PX4 answers TEMPORARILY_REJECTED while a check is still settling: one retry.
-        if (!String(e).includes("TEMPORARILY_REJECTED")) throw e;
-        await new Promise((r) => setTimeout(r, 1500));
-        check();
-        await issue(robotId, { case: "arm", value: {} }, signal);
-      }
-    } catch (e) {
-      // Never leave it disarmed in MANUAL without RC (failsafe latches, next arm fails too).
-      if (webSelectableModes(raw))
-        await issue(robotId, { case: "setMode", value: { mode: "HOLD" } }).catch(() => undefined);
-      throw e;
-    }
-    await waitFor(() => !!live()?.armed, "The robot did not report armed.");
-  }
+  await armInMissionMode(robotId, signal);
   check();
-  if (live()?.operatingMode !== OperatingMode.MISSION)
-    await issue(
+  if (options.deferStart) {
+    options.deferStart(up);
+    return up.missionId;
+  }
+  const start = () =>
+    issue(
       robotId,
       {
-        case: "setOperatingMode",
-        value: { mode: OperatingMode.MISSION },
+        case: "missionStart",
+        value: {
+          missionId: up.missionId,
+          version: up.version,
+          checksum: up.checksum,
+        },
       },
       signal,
     );
-  check();
-  await issue(
-    robotId,
-    {
-      case: "missionStart",
-      value: {
-        missionId: up.missionId,
-        version: up.version,
-        checksum: up.checksum,
-      },
-    },
-    signal,
-  );
+  try {
+    await start();
+  } catch (e) {
+    // PX4 rejects AUTO for a moment while it still validates a just-uploaded mission: one retry.
+    if (!String(e).includes("TEMPORARILY_REJECTED")) throw e;
+    await new Promise((r) => setTimeout(r, 700));
+    check();
+    await start();
+  }
   check();
   return up.missionId;
 }
@@ -577,10 +856,62 @@ const num = (v: unknown) =>
 /** Executes one proposal with existing RPCs. Throws with a readable reason. */
 export async function sendProposal(p: Proposal) {
   const team = useTeam.getState();
+  if (team.explore?.running && team.explore.mode === "onboard")
+    throw new Error("Answer the navigation request or stop exploration first.");
   const ids = p.robotId === "all" || !p.robotId ? teamRobotIds() : [p.robotId];
   if (ids.some((id) => !(id in team.roles)))
     throw new Error("That robot is not in the team.");
   switch (p.tool) {
+    case "takeoff":
+      for (const id of ids)
+        await issue(id, {
+          case: "takeoff",
+          value: { altitudeRelHomeM: SURVEY_ALT_M },
+        });
+      return;
+    case "land":
+      for (const id of ids) await issue(id, { case: "land", value: {} });
+      return;
+    case "pause_mission":
+      for (const id of ids)
+        await issue(id, { case: "missionPause", value: {} });
+      return;
+    case "resume_mission":
+      for (const id of ids)
+        await issue(id, { case: "missionResume", value: {} });
+      return;
+    case "orbit":
+    case "spiral_search":
+    case "patrol":
+    case "deliver": {
+      // The coordinator computed the waypoint pattern (args.path, [lat, lon] each).
+      const path = routeOf(p.args);
+      if (!path.length) throw new Error("The proposal has no route.");
+      const uav =
+        useBackend.getState().registry[ids[0]]?.vehicleType === VehicleType.UAV;
+      const alt = uav ? SURVEY_ALT_M : 0;
+      const items: SurveyItem[] = path.map(([lat, lon]) => ({
+        kind: "waypoint",
+        lat,
+        lon,
+        altM: alt,
+      }));
+      if (uav) {
+        items.unshift({ ...items[0], kind: "takeoff" });
+        items.push({ ...items[items.length - 1], kind: "loiter" });
+      }
+      const names: Record<string, string> = {
+        orbit: "Team orbit",
+        spiral_search: "Team spiral search",
+        patrol: "Team patrol",
+        deliver: "Team delivery",
+      };
+      await runMission(ids[0], names[p.tool], items);
+      return;
+    }
+    case "explore":
+      await startAutoExplore(ids);
+      return;
     case "hold":
       for (const id of ids) await issue(id, { case: "hold", value: {} });
       return;
@@ -599,6 +930,27 @@ export async function sendProposal(p: Proposal) {
       return;
     }
     case "survey_area": {
+      // Owner 2026-12-14: no GPS (indoors, not aligned) -> a GPS lawnmower cannot run; the robot
+      // explores with its own SLAM instead of being refused.
+      const noGps = (id: string) =>
+        !useBackend.getState().snapshots[id]?.state?.positionValid &&
+        !isAligned(id);
+      if (ids.length && ids.every(noGps)) {
+        // The coordinator issues one strip per robot: the first one starts explore for every
+        // GPS-less team robot, the others find it already running.
+        const all = teamRobotIds().filter(noGps);
+        try {
+          await startAutoExplore(all);
+          pushChat({
+            role: "ai",
+            outcome: "info",
+            text: `${all.join(", ")}: no GPS, exploring with SLAM instead of the GPS survey.`,
+          });
+        } catch (e) {
+          if (!/already running/i.test(String(e))) throw e;
+        }
+        return;
+      }
       // Ground lawnmower: waypoints only (no takeoff, altitude or return item).
       const pts = Array.isArray(p.args.area)
         ? (p.args.area as unknown[]).map((v) =>
@@ -672,6 +1024,12 @@ export async function sendProposal(p: Proposal) {
   }
 }
 
+/** A thumbnail URL from an event's attributes, http(s) or data:image only. */
+export function imageUrl(at: Record<string, string>): string | undefined {
+  const v = at.image_url || at.image || at.thumbnail || at.snapshot_url;
+  return v && /^(https?:\/\/|data:image\/)/.test(v) ? v : undefined;
+}
+
 const FORWARDED = [
   "detection.found",
   "obstacle.found",
@@ -701,6 +1059,21 @@ export async function pollDetections(since: Date, seen: Set<string>) {
         continue;
       seen.add(event.eventId);
       const at = event.attributes;
+      {
+        const t = useTeam.getState();
+        t.patch({
+          feedback: [
+            ...t.feedback,
+            {
+              id: event.eventId,
+              at: Date.now(),
+              code: event.code,
+              robotId,
+              text: event.message || at.label || event.code,
+            },
+          ].slice(-50),
+        });
+      }
       if (event.code === "detection.found") {
         const lat = Number(at.lat);
         const lon = Number(at.lon);
@@ -717,10 +1090,15 @@ export async function pollDetections(since: Date, seen: Set<string>) {
               lat,
               lon,
               label: at.label || "target",
+              robotId,
+              at: Date.now(),
+              // No image attribute exists in the edge's detection.found today; take one when it appears.
+              ...(imageUrl(at) ? { image: imageUrl(at) } : {}),
               ...(Number.isFinite(confidence) ? { confidence } : {}),
             },
           ],
         });
+        if (!imageUrl(at)) void attachThumb(id, robotId);
       }
       const { sessionId, started } = useTeam.getState();
       if (!started || !sessionId) continue;
@@ -754,4 +1132,16 @@ export async function pollDetections(since: Date, seen: Set<string>) {
     })
     .catch(() => undefined);
   if (res?.result) await applyResult(res.result, "map.tick");
+}
+
+/** GUI review O: grab a real camera frame for a new detection; on failure the placeholder stays. */
+async function attachThumb(id: string, robotId: string) {
+  const thumb = await captureThumb(robotId);
+  if (!thumb) return;
+  const t = useTeam.getState();
+  t.patch({
+    detections: t.detections.map((d) =>
+      d.id === id ? { ...d, thumb, thumbAt: Date.now() } : d,
+    ),
+  });
 }

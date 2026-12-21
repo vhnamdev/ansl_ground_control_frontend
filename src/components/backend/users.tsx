@@ -74,7 +74,11 @@ export function UsersView() {
     setReason("");
     setError("");
   }
-  async function run(fn: () => Promise<unknown>, success = "Account updated.") {
+  async function run(
+    fn: () => Promise<unknown>,
+    success = "Account updated.",
+    partial = false,
+  ) {
     setBusy(true);
     setError("");
     try {
@@ -84,6 +88,11 @@ export function UsersView() {
       toast.success(success);
     } catch (e) {
       const message = apiError(e);
+      if (partial) {
+        // The Keycloak delete may have succeeded before the fleet cascade failed.
+        setDialog(null);
+        await load();
+      }
       setError(message);
       toast.error({ title: "Could not update account.", detail: message });
     } finally {
@@ -434,6 +443,7 @@ export function UsersView() {
                       reason: reason.trim(),
                     }),
                   "Account deleted.",
+                  true,
                 )
               }
             >

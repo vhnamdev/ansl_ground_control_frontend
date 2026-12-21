@@ -35,13 +35,9 @@ export function BackendConnection() {
   useEffect(() => {
     const saved = sessionStorage.getItem("ansl-backend-session");
     if (!saved) {
-      // First visit: offer the real backend instead of silently showing
-      // mock data. "Return to mock" remembers the choice for this tab.
-      if (!sessionStorage.getItem("ansl-mock-chosen")) {
-        const t = setTimeout(() => setOpen(true), 0);
-        return () => clearTimeout(t);
-      }
-      return;
+      // Not signed in: there is no demo data, so always ask for the backend.
+      const t = setTimeout(() => setOpen(true), 0);
+      return () => clearTimeout(t);
     }
     const controller = new AbortController();
     void (async () => {
@@ -76,11 +72,9 @@ export function BackendConnection() {
       const config = { url, auth, user };
       if (auth === "oidc") {
         sessionStorage.setItem("ansl-pending-api-url", url);
-        sessionStorage.removeItem("ansl-mock-chosen");
         await oidc().signinRedirect();
         return;
       }
-      sessionStorage.removeItem("ansl-mock-chosen");
       await connectBackend(url, auth, async () => `dev:${user}`);
       sessionStorage.setItem("ansl-backend-session", JSON.stringify(config));
       setOpen(false);
@@ -291,17 +285,6 @@ export function BackendConnection() {
                 >
                   <LogOut size={14} />
                   {tr("Sign out")}
-                </button>
-              )}
-              {mode === "mock" && (
-                <button
-                  className="button"
-                  onClick={() => {
-                    sessionStorage.setItem("ansl-mock-chosen", "1");
-                    setOpen(false);
-                  }}
-                >
-                  {tr("Explore demo data")}
                 </button>
               )}
               <button

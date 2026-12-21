@@ -83,7 +83,10 @@ export function TeamExplain() {
   const tr = useI18n();
   const show = useTeam((s) => s.explainShow);
   const seq = useTeam((s) => s.explain?.seq);
-  const [collapsed, setCollapsed] = useState(false);
+  // GUI review H: collapsed by default (store flag), one click away.
+  const collapsed = useTeam((s) => s.explainCollapsed);
+  const setCollapsed = (v: boolean) =>
+    useTeam.getState().patch({ explainCollapsed: v });
   if (!show || !seq) return null;
   if (collapsed)
     return (

@@ -83,7 +83,7 @@ test("a rejected ARM acknowledgement shows the robot and backend reason", async 
     await page
       .getByRole("dialog")
       .getByRole("button", { name: "Confirm", exact: true })
-      .click();
+      .click({ delay: 1100 });
 
     const toast = page.locator('.toast[data-toast-kind="error"][role="alert"]');
     await expect(toast).toContainText("API ROBOT");

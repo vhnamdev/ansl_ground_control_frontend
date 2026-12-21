@@ -10,10 +10,12 @@ import type { WatchLocalMapResponse } from "@/gen/orgcs/api/v1/telemetry_service
 import { MissionRunState } from "@/gen/orgcs/urp/v1/mission_pb";
 import { VehicleType } from "@/gen/orgcs/urp/v1/common_pb";
 import { CommandKind } from "@/gen/orgcs/urp/v1/identity_pb";
-import { OperatingMode } from "@/gen/orgcs/urp/v1/state_pb";
 import { commandCapability } from "@/lib/robot-contract";
 import { parseNavSource } from "@/lib/nav-source";
 import { parseFrameStatus } from "@/lib/frame-alignment";
+import { selectExploreMode } from "@/lib/onboard-nav";
+import { cancelOnboardExplore, startOnboardExplore } from "./onboard-explore";
+import { planArc } from "@/lib/arc-planner";
 import {
   clearBehind,
   planFrontier,
@@ -25,11 +27,10 @@ import {
 } from "@/lib/frontier";
 import { decodeCells } from "@/lib/local-map";
 import { teamRobotIds, useTeam } from "@/lib/team-store";
-import { fleetLease } from "./fleet-mission-session";
+import { driveExploreBack } from "./explore-reverse";
 import { subscribeLocalMap } from "./local-map-feed";
-import { newInputSessionId } from "./teleop";
 import { useBackend } from "./store";
-import { issue, runMission, sendStop } from "./team-actions";
+import { disarmGround, issue, runMission, sendStop } from "./team-actions";
 
 const M_PER_DEG = 111_320;
 export const EXPLORE_SPEED_MPS = 0.25;
@@ -41,6 +42,9 @@ const STUCK_M = 0.05;
 // Reverse is straight, slow web manual control, only over this robot's known-free rear band.
 const BACK_M = 0.4;
 const BACK_MPS = 0.15;
+// Lab is cluttered: only the first 0.3 m behind the body must be clear of mapped obstacles.
+const REAR_CHECK_M = 0.3;
+const WIDE_CLEARANCE_M = 0.35;
 const FOOTPRINT_M = 0.45;
 const HALF_WIDTH_M = 0.35;
 const MAX_BACKUPS = 3;
@@ -61,7 +65,9 @@ const say = (
   ok = true,
   finished = false,
 ) => {
-  useTeam.getState().patch({ explore: { running, message, finished } });
+  useTeam
+    .getState()
+    .patch({ explore: { running, message, finished, mode: "web" } });
   for (const r of robot ? [robot] : activeRobots) log(r, "status", message, ok);
 };
 
@@ -85,8 +91,9 @@ export function slamSessionChanged(
 
 /** stopTeam also sends STOP to the robots; abort prevents later hops or uploads from starting. */
 export function cancelAutoExplore(why = "Auto explore stopped.") {
+  cancelOnboardExplore(why);
   active?.abort(new TeamFailure(why));
-  if (useTeam.getState().explore?.running) say(why);
+  if (active && useTeam.getState().explore?.running) say(why);
 }
 
 export function autoExploreBlock(): string | undefined {
@@ -96,10 +103,16 @@ export function autoExploreBlock(): string | undefined {
     return "Auto explore needs exactly two ground robots in the team.";
   if (ids.some((id) => s.registry[id]?.vehicleType !== VehicleType.UGV))
     return "Auto explore is for two ground UGVs.";
-  const outdoor = ids.find((id) => parseNavSource(s.health[id]?.health) === "gps");
-  if (outdoor) return `${outdoor} is on GPS (outdoor); explore needs SLAM`;
+  // Onboard navigation anchors its waypoints on the GPS fix outdoors; only the web planner needs SLAM.
+  const onboard =
+    selectExploreMode(ids.map((id) => s.health[id]?.health)) === "onboard";
+  const outdoor = ids.find(
+    (id) => parseNavSource(s.health[id]?.health) === "gps",
+  );
+  if (outdoor && !onboard)
+    return `${outdoor} is on GPS (outdoor); explore needs SLAM`;
   if (!useTeam.getState().started) return "Start the team first.";
-  if (active)
+  if (active || useTeam.getState().explore?.running)
     return "Auto explore is already running; stop the team before starting again.";
 }
 
@@ -214,9 +227,18 @@ export function isResetMapReady(
   return (map?.width ?? 0) > 0 && fullMapAt >= resetAt + 1200;
 }
 
-export async function startAutoExplore() {
+/** `ids`: the robots the AI assigned (default: the whole team). */
+export async function startAutoExplore(assigned?: string[]) {
   const block = autoExploreBlock();
   if (block) throw new Error(block);
+  const health = useBackend.getState().health;
+  if (
+    selectExploreMode(
+      (assigned ?? teamRobotIds()).map((id) => health[id]?.health),
+    ) === "onboard"
+  )
+    return startOnboardExplore(assigned);
+  useTeam.getState().patch({ onboard: undefined });
   const controller = new AbortController();
   const { signal } = controller;
   active = controller;
@@ -305,7 +327,8 @@ export async function startAutoExplore() {
     check(robot);
     // Waypoints are anchored on a valid PX4 position; ride out a brief EKF reset.
     for (let t = 0; !b().snapshots[robot.id]?.state?.positionValid; t++) {
-      if (t >= 30) throw new Error("LiDAR/position lost (no valid PX4 position for 3 s).");
+      if (t >= 30)
+        throw new Error("LiDAR/position lost (no valid PX4 position for 3 s).");
       await pause(100, signal);
       check(robot);
     }
@@ -430,87 +453,6 @@ export async function startAutoExplore() {
     }
   };
 
-  const driveBack = async (robot: Explorer) => {
-    const id = robot.id;
-    const api = b().api;
-    const lease = fleetLease(id);
-    const cap = commandCapability(
-      b().registry[id],
-      CommandKind.VELOCITY_SETPOINT,
-    );
-    if (!api || !lease) throw new Error("Control was lost.");
-    if (!cap?.limits || cap.limits.forwardOnly)
-      throw new Error("Cannot reverse: manual reverse is off on its edge.");
-    const live = () => b().snapshots[id]?.state;
-    check(robot);
-    await issue(
-      id,
-      { case: "setOperatingMode", value: { mode: OperatingMode.MANUAL } },
-      signal,
-    );
-    for (
-      let t = 0;
-      !(
-        live()?.mode?.mode === "MANUAL" &&
-        (live()?.control?.manualAuthorityEpoch ?? 0n) !== 0n
-      );
-      t++
-    ) {
-      check(robot);
-      if (t > 30) throw new Error("Did not enter MANUAL to back up.");
-      await pause(100, signal);
-    }
-    check(robot);
-    const epoch = live()!.control!.manualAuthorityEpoch;
-    const { serverTimeUnixNs } = await api.control.renewLease({
-      leaseId: lease.leaseId,
-      ttlS: 10,
-    });
-    check(robot);
-    const t0 = performance.now();
-    const deadline = () =>
-      serverTimeUnixNs +
-      BigInt(Math.floor((performance.now() - t0) * 1e6)) +
-      200_000_000n;
-    const sid = newInputSessionId();
-    let seq = 0n;
-    const send = (x: number, end = false) => {
-      seq++;
-      return api.control.sendSetpoint(
-        {
-          robotId: id,
-          leaseId: lease.leaseId,
-          setpoint: {
-            inputSessionId: sid,
-            inputBegin: seq === 1n,
-            inputEnd: end,
-            authorityEpoch: epoch,
-            inputSequence: seq,
-            inputExpiresAtUnixNs: deadline(),
-            frame: cap.frame,
-            linearMps: { x, y: 0, z: 0 },
-            angularRadps: { x: 0, y: 0, z: 0 },
-          },
-        },
-        { signal: AbortSignal.timeout(250) },
-      );
-    };
-    try {
-      const steps = Math.ceil(BACK_M / BACK_MPS / 0.1);
-      for (let k = 0; k < steps; k++) {
-        check(robot);
-        if (!live()?.mode?.armed || live()?.mode?.mode !== "MANUAL")
-          throw new Error("Left MANUAL while backing up.");
-        await send(-BACK_MPS);
-        await pause(100, signal);
-      }
-    } finally {
-      await send(0, true).catch(() => undefined);
-    }
-    check(robot);
-    await issue(id, { case: "hold", value: {} }, signal);
-  };
-
   const backUp = async (robot: Explorer, target: XY) => {
     try {
       check(robot);
@@ -524,13 +466,15 @@ export async function startAutoExplore() {
           pose.y,
           pose.yaw!,
           FOOTPRINT_M,
-          FOOTPRINT_M + BACK_M + 0.2,
+          FOOTPRINT_M + REAR_CHECK_M,
           HALF_WIDTH_M,
           FOOTPRINT_M,
+          // The LiDAR barely sees right behind the car: only a mapped obstacle blocks a slow reverse.
+          true,
         )
       ) {
         robot.avoid.push(target, [pose.x, pose.y]);
-        const reason = "Stuck and the space behind it is not known to be free";
+        const reason = "Stuck and an obstacle is mapped behind it";
         if (robot.replans >= MAX_REPLANS)
           throw new Error(
             `${reason} after ${MAX_REPLANS} replans: move it by hand.`,
@@ -560,14 +504,14 @@ export async function startAutoExplore() {
         robot,
         "back_up",
         "PROPOSE",
-        `${robot.id}: blocked; straight reverse ${BACK_M} m at ${BACK_MPS} m/s (${robot.backups}/${MAX_BACKUPS}), own map rear band is free.`,
+        `${robot.id}: blocked; straight reverse ${BACK_M} m at ${BACK_MPS} m/s (${robot.backups}/${MAX_BACKUPS}), no obstacle mapped behind.`,
       );
       say(
         `Auto explore: ${robot.id} is blocked, backing up ${BACK_M} m.`,
         true,
         robot,
       );
-      await driveBack(robot);
+      await driveExploreBack(robot.id, signal, () => check(robot));
     } catch (e) {
       if (!signal.aborted)
         step(
@@ -672,18 +616,26 @@ export async function startAutoExplore() {
       let kind = "home",
         why = "Return to the recorded start position in its own frame.";
       if (robot.phase === "explore") {
-        const result = planFrontier(grid, [pose], {
+        const opts = {
           avoid: robot.avoid,
           sector: robot.home,
           maxStepM: MAX_STEP_M,
+        };
+        // Grid paths rank reachable targets; only the car planner supplies mission waypoints.
+        let result = planFrontier(grid, [pose], {
+          ...opts,
+          clearanceM: WIDE_CLEARANCE_M,
         });
+        if (!result.plans[0]) result = planFrontier(grid, [pose], opts);
         const frontier = result.plans[0];
         if (!frontier) {
-          if (robot.replans)
-            throw new Error(
-              `No alternative route after ${robot.replans} replans with rear space not known free.`,
-            );
-          step(robot, "plan", "READ", `${robot.id}: ${result.reason}`);
+          // Nothing left (or only skipped targets): end the sector and drive home rather than stop in place.
+          step(
+            robot,
+            "plan",
+            "READ",
+            `${robot.id}: ${result.reason}${robot.replans ? ` (after ${robot.replans} skipped targets)` : ""}`,
+          );
           robot.phase = "return";
           say(
             `Auto explore: ${robot.id} finished its sector and is returning home.`,
@@ -721,23 +673,37 @@ export async function startAutoExplore() {
           );
         plan = planTo(grid, pose, [home.x, home.y], { maxStepM: MAX_STEP_M });
         if (!plan) throw new Error("No passable route home in its own map.");
-        robot.returnHops++;
       }
-      const first =
-        plan.route.find(
-          (p) => Math.hypot(p[0] - pose.x, p[1] - pose.y) >= 0.1,
-        ) ?? plan.target;
-      const angle =
-        Math.atan2(first[1] - pose.y, first[0] - pose.x) - pose.yaw!;
-      const turnDeg =
-        (Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle))) * 180) /
-        Math.PI;
+      const home = robot.home!;
+      const arcGoal: XY =
+        robot.phase === "return" &&
+        Math.hypot(plan.target[0] - home.x, plan.target[1] - home.y) < HOME_M
+          ? [home.x, home.y]
+          : plan.target;
+      const arc = planArc(grid, { ...pose, yaw: pose.yaw! }, [arcGoal], {
+        goalToleranceM: robot.phase === "return" ? HOME_M - 0.05 : 0.2,
+      });
+      if (arc.kind === "reverse") {
+        step(
+          robot,
+          "plan",
+          "READ",
+          `${robot.id}: ${kind}. ${arc.reason}`,
+          false,
+        );
+        await backUp(robot, plan.target);
+        await pause(SETTLE_MS, signal);
+        continue;
+      }
+      plan = arc;
+      if (robot.phase === "return") robot.returnHops++;
+      why = `${why} ${arc.reason}`;
       const targetText = `(${plan.target[0].toFixed(2)}, ${plan.target[1].toFixed(2)})`;
       step(
         robot,
         "plan",
         "READ",
-        `${robot.id}: ${kind}, target ${targetText}, path ${plan.pathM.toFixed(2)} m, turn ${turnDeg.toFixed(0)} deg. ${why}`,
+        `${robot.id}: ${kind}, target ${targetText}. ${arc.reason} ${kind === "home" ? "Return to start." : "Explore the start sector."}`,
       );
       step(
         robot,
@@ -811,6 +777,7 @@ export async function startAutoExplore() {
         false,
       );
     });
+    await disarmGround([robot.id]);
   };
 
   const guarded = async (robot: Explorer, work: () => Promise<void>) => {

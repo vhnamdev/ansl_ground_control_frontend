@@ -395,7 +395,7 @@ export function planTo(
   return nearest >= 0 ? s.routeTo(nearest) : undefined;
 }
 
-/** Rear band must be known free, except cells whose centres are within ignoreWithinM of the robot. */
+/** Rear band must be known free (or, with allowUnknown, merely not occupied), except cells whose centres are within ignoreWithinM of the robot. */
 export function clearBehind(
   g: Grid,
   x: number,
@@ -405,6 +405,7 @@ export function clearBehind(
   toM: number,
   halfWidthM: number,
   ignoreWithinM = 0,
+  allowUnknown = false,
 ): boolean {
   const c = Math.cos(yaw),
     s = Math.sin(yaw),
@@ -421,14 +422,9 @@ export function clearBehind(
       const cy = g.originY + (j + 0.5) * g.resolution;
       if (ignoreWithinM > 0 && Math.hypot(cx - x, cy - y) <= ignoreWithinM)
         continue;
-      if (
-        i < 0 ||
-        j < 0 ||
-        i >= g.width ||
-        j >= g.height ||
-        g.cells[j * g.width + i] !== 1
-      )
-        return false;
+      const outside = i < 0 || j < 0 || i >= g.width || j >= g.height;
+      const cell = outside ? 0 : g.cells[j * g.width + i];
+      if (allowUnknown ? cell === 2 : cell !== 1) return false;
     }
   return true;
 }

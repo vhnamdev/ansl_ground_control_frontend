@@ -53,10 +53,14 @@ async function openFixture(page: Page, mode: { map: "frames" | "none" }) {
   }));
 }
 
+// Owner 2026-12-12: live SLAM is shown only on Multi-robot → SLAM (one tile per robot).
 const openPanel = async (page: Page) => {
   await login(page, "member1");
-  await page.getByRole("button", { name: "Indoor map", exact: true }).click();
-  return page.getByRole("region", { name: "Indoor map" });
+  await page.getByRole("button", { name: "Multi-robot", exact: true }).click();
+  await page.getByRole("radio", { name: "SLAM", exact: true }).click();
+  // The settings sheet covers the right edge of the tiles; fold it away.
+  await page.getByRole("button", { name: "Collapse settings panel" }).click();
+  return page.locator('[data-testid="indoor-tile"][data-robot="api-ugv"]');
 };
 
 test("indoor map renders the grid, stats and a moving robot pose", async ({
@@ -139,11 +143,11 @@ test("indoor map shows an empty state without SLAM data", async ({ page }) => {
   const close = await openFixture(page, { map: "none" });
   try {
     const panel = await openPanel(page);
-    await expect(panel).toContainText("No SLAM map from this robot yet");
-    await expect(panel.getByRole("img", { name: "SLAM map" })).toHaveAttribute(
-      "data-state",
-      "empty",
-    );
+    // A robot without a frame has no visible tile; the SLAM view says so.
+    await expect(panel).toBeHidden();
+    await expect(
+      page.getByText("No robot is sending a SLAM map"),
+    ).toBeVisible();
   } finally {
     await close();
   }

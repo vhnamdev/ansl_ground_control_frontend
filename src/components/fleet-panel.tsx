@@ -138,18 +138,15 @@ export function FleetPanel() {
       <div className="fleet-summary">
         <div>
           <span className="dot green" />
-          {robots.filter((r) => r.status === "online").length}
-          {tr("online")}
+          {robots.filter((r) => r.status === "online").length} {tr("online")}
         </div>
         <div>
           <span className="dot amber" />
-          {robots.filter((r) => r.status === "stale").length}
-          {tr("stale")}
+          {robots.filter((r) => r.status === "stale").length} {tr("stale")}
         </div>
         <div>
           <span className="dot gray" />
-          {robots.filter((r) => r.status === "offline").length}
-          {tr("offline")}
+          {robots.filter((r) => r.status === "offline").length} {tr("offline")}
         </div>
       </div>
       <div className="sidebar-version">

@@ -504,9 +504,7 @@ test("mission request snapshots stored defaults and preserves existing waypoints
       { speedMps: 0.7, acceptanceRadiusM: 7 },
     ],
   });
-  await page
-    .getByRole("button", { name: "Live operations", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Single robot", exact: true }).click();
   await page
     .getByRole("button", { name: "Configuration", exact: true })
     .click();

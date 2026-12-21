@@ -89,8 +89,16 @@ async function openFixture(
   );
 }
 
-const switchTo = (page: Page, name: "Indoor map" | "Outdoor map") =>
-  page.getByRole("radio", { name, exact: true }).click();
+const switchTo = (
+  page: Page,
+  name: "Indoor map" | "Outdoor map" | "Draw map" | "SLAM",
+) => page.getByRole("radio", { name, exact: true }).click();
+
+// Live SLAM tiles live on Multi-robot → SLAM (owner 2026-12-12).
+const openSlam = async (page: Page) => {
+  await page.getByRole("button", { name: "Multi-robot", exact: true }).click();
+  await switchTo(page, "SLAM");
+};
 
 test("indoor switch shows one live tile per robot, follows poses, and switching back restores the map", async ({
   page,
@@ -103,29 +111,24 @@ test("indoor switch shows one live tile per robot, follows poses, and switching 
   try {
     await login(page, "member1");
     await expect(page.locator(".map-canvas")).toBeVisible();
-    await switchTo(page, "Indoor map");
+    await openSlam(page);
     const tiles = page.getByTestId("indoor-tile").filter({ visible: true });
-    await expect(tiles).toHaveCount(2);
-    await expect(page.getByTestId("indoor-merged-tile")).toBeHidden();
+    // One stream slot (5-stream limit): the second robot's tile appears on the next rotation.
+    await expect(tiles).toHaveCount(2, { timeout: 15_000 });
+    await expect(page.getByTestId("merge-view")).toBeHidden();
     expect(mergeRequests).toBe(0);
-    await page.getByRole("button", { name: "Merge maps", exact: true }).click();
-    await expect(page.getByTestId("indoor-merged-tile")).toBeVisible();
-    await expect.poll(() => mergeRequests).toBe(1);
-    await expect(
-      page
-        .getByTestId("indoor-merged-tile")
-        .getByRole("img", { name: "Merged map" }),
-    ).toHaveAttribute("data-state", "merged");
     await expect(page.getByText("No robot is sending a SLAM map")).toBeHidden();
     await expect(page.locator(".map-canvas")).toBeHidden();
     for (const id of ["api-ugv", "r2"]) {
       const canvas = page
         .locator(`[data-testid="indoor-tile"][data-robot="${id}"]`)
         .getByRole("img", { name: "SLAM map" });
-      await expect(canvas).toHaveAttribute("data-state", "live");
+      await expect(canvas).toHaveAttribute("data-state", "live", {
+        timeout: 15_000,
+      });
       const pose = async () => (await canvas.getAttribute("data-pose")) ?? "";
       const first = await pose();
-      await expect.poll(pose).not.toBe(first);
+      await expect.poll(pose, { timeout: 15_000 }).not.toBe(first);
     }
     // Each tile shows its own robot's pose (x starts at 100 per robot index).
     const x = async (id: string) =>
@@ -145,48 +148,68 @@ test("indoor switch shows one live tile per robot, follows poses, and switching 
       page.locator('[data-testid="indoor-tile"][data-robot="r2"]'),
     ).toHaveAttribute("data-selected", "true");
     await page.screenshot({ path: "test-results/indoor-two.png" });
-    // Merged tile can be hidden; the outdoor map comes back unchanged.
-    await page
-      .getByRole("button", { name: "Hide merged map", exact: true })
-      .click();
-    await expect(page.getByTestId("indoor-merged-tile")).toBeHidden();
+    // Owner rule: Merge stays locked until a team run has been stopped; nothing is requested.
+    await expect(
+      page.getByRole("button", { name: "Merge maps", exact: true }),
+    ).toBeDisabled();
+    expect(mergeRequests).toBe(0);
+    // The outdoor map comes back unchanged.
     await switchTo(page, "Outdoor map");
     await expect(page.getByTestId("indoor-tiles")).toBeHidden();
     await expect(page.locator(".map-canvas")).toBeVisible();
     // The choice persists across reloads.
-    await switchTo(page, "Indoor map");
+    await switchTo(page, "SLAM");
     await page.reload();
     await expect(
-      page.getByRole("radio", { name: "Indoor map", exact: true }),
+      page.getByRole("radio", { name: "SLAM", exact: true }),
     ).toHaveAttribute("aria-checked", "true");
   } finally {
     await close();
   }
 });
 
-test("indoor tiles follow live GPS satellite counts even with a valid SLAM position", async ({
+test("Single robot Indoor map shows only the merged map, never live SLAM", async ({
   page,
 }) => {
-  const satellites = { "api-ugv": 3, r2: 4 };
-  const close = await openFixture(page, { count: 3, satellites });
+  const close = await openFixture(page, { count: 2 });
   try {
     await login(page, "member1");
+    await expect(
+      page.getByRole("radio", { name: "SLAM", exact: true }),
+    ).toHaveCount(0);
     await switchTo(page, "Indoor map");
-    const tiles = page.getByTestId("indoor-tile").filter({ visible: true });
-    await expect(tiles).toHaveCount(2);
+    await expect(page.getByTestId("merged-indoor-map")).toBeVisible();
     await expect(
-      page.locator('[data-testid="indoor-tile"][data-robot="r2"]'),
-    ).toHaveCount(0);
-    await expect(
-      page.locator('[data-testid="indoor-tile"][data-robot="r3"]'),
+      page.getByText("No indoor map yet: it appears after SLAM"),
     ).toBeVisible();
-    satellites.r2 = 3;
-    await expect(tiles).toHaveCount(3);
-    satellites["api-ugv"] = 4;
-    await expect(tiles).toHaveCount(2);
     await expect(
-      page.locator('[data-testid="indoor-tile"][data-robot="api-ugv"]'),
+      page.getByTestId("indoor-tile").filter({ visible: true }),
     ).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Indoor map", exact: true }),
+    ).toHaveCount(0);
+  } finally {
+    await close();
+  }
+});
+
+test("draw map shows the satellite map beside every robot's live map, GPS or not", async ({
+  page,
+}) => {
+  const close = await openFixture(page, {
+    count: 3,
+    satellites: { "api-ugv": 14, r2: 12, r3: 0 },
+  });
+  try {
+    await login(page, "member1");
+    await switchTo(page, "Draw map");
+    await expect(page.locator(".map-canvas")).toBeVisible();
+    await expect(
+      page.getByTestId("indoor-tile").filter({ visible: true }),
+    ).toHaveCount(3, { timeout: 15_000 }); // third robot streams on the next rotation
+    const map = (await page.locator(".map-canvas").boundingBox())!;
+    const tiles = (await page.getByTestId("indoor-tiles").boundingBox())!;
+    expect(map.x + map.width).toBeLessThanOrEqual(tiles.x + 1);
   } finally {
     await close();
   }
@@ -204,7 +227,7 @@ test("indoor tiles stay within the stream budget, even with more robots than liv
   });
   try {
     await login(page, "member1");
-    await switchTo(page, "Indoor map");
+    await openSlam(page);
     await expect(
       page.getByTestId("indoor-tile").filter({ visible: true }).first(),
     ).toBeVisible();
@@ -213,8 +236,8 @@ test("indoor tiles stay within the stream budget, even with more robots than liv
       page.getByTestId("indoor-tile").filter({ visible: true }),
     ).toHaveCount(5, { timeout: 30_000 });
     await page.screenshot({ path: "test-results/indoor-five.png" });
-    // 4 base streams (fleet, alerts, control, telemetry) + 2 tile streams = the HTTP/1.1 limit of 6.
-    expect(most).toBeLessThanOrEqual(6);
+    // 4 base streams (fleet, alerts, control, telemetry) + 1 tile stream: project limit of 5 per host.
+    expect(most).toBeLessThanOrEqual(5);
   } finally {
     await close();
   }
@@ -226,7 +249,7 @@ test("indoor map without any SLAM sender shows the empty state", async ({
   const close = await openFixture(page, { count: 1, slam: 0 });
   try {
     await login(page, "member1");
-    await switchTo(page, "Indoor map");
+    await openSlam(page);
     await expect(
       page.getByText("No robot is sending a SLAM map"),
     ).toBeVisible();
@@ -258,7 +281,9 @@ test("simulated robots are hidden on the Robots page, Control list and mission p
     await expect(registry.getByText("API ROBOT")).toBeVisible();
     await expect(registry.getByText("SIM ONE")).toHaveCount(0);
     // No page offers an opt-in any more (simulated robots are never shown to the operator).
-    await expect(page.getByRole("checkbox", { name: /simulated robots/ })).toHaveCount(0);
+    await expect(
+      page.getByRole("checkbox", { name: /simulated robots/ }),
+    ).toHaveCount(0);
   } finally {
     await close();
   }

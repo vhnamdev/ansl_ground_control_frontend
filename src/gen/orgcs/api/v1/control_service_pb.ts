@@ -16,13 +16,15 @@ import type { ArmCommand, CommandAck, CompassCalibrationCommand, DisarmCommand, 
 import { file_orgcs_urp_v1_command } from "../../urp/v1/command_pb";
 import type { CommandKind } from "../../urp/v1/identity_pb";
 import { file_orgcs_urp_v1_identity } from "../../urp/v1/identity_pb";
+import type { NavTaskCommand } from "../../urp/v1/nav_pb";
+import { file_orgcs_urp_v1_nav } from "../../urp/v1/nav_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file orgcs/api/v1/control_service.proto.
  */
 export const file_orgcs_api_v1_control_service: GenFile = /*@__PURE__*/
-  fileDesc("CiJvcmdjcy9hcGkvdjEvY29udHJvbF9zZXJ2aWNlLnByb3RvEgxvcmdjcy5hcGkudjEi0wEKBUxlYXNlEhAKCGxlYXNlX2lkGAEgASgJEhAKCHJvYm90X2lkGAIgASgJEhMKC29wZXJhdG9yX2lkGAMgASgJEhUKDW9wZXJhdG9yX25hbWUYBCABKAkSLwoLYWNxdWlyZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCmV4cGlyZXNfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhkKEXJlbmV3X2ludGVydmFsX21zGAcgASgNIp0DCg1Db21tYW5kUmVjb3JkEhIKCmNvbW1hbmRfaWQYASABKAkSEAoIcm9ib3RfaWQYAiABKAkSEAoIbGVhc2VfaWQYAyABKAkSEwoLb3BlcmF0b3JfaWQYBCABKAkSJwoEa2luZBgFIAEoDjIZLm9yZ2NzLnVycC52MS5Db21tYW5kS2luZBIrCgZzdGF0dXMYBiABKA4yGy5vcmdjcy5hcGkudjEuQ29tbWFuZFN0YXR1cxIxCg1yZWplY3RfcmVhc29uGAcgASgOMhoub3JnY3MudXJwLnYxLlJlamVjdFJlYXNvbhIPCgdtZXNzYWdlGAggASgJEi0KCWlzc3VlZF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKZXhwaXJlc19hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMAoMY29tcGxldGVkX2F0GAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIUCgxwYXlsb2FkX2pzb24YDCABKAkiNgoTQWNxdWlyZUxlYXNlUmVxdWVzdBIQCghyb2JvdF9pZBgBIAEoCRINCgV0dGxfcxgCIAEoDSJXChRBY3F1aXJlTGVhc2VSZXNwb25zZRIiCgVsZWFzZRgBIAEoCzITLm9yZ2NzLmFwaS52MS5MZWFzZRIbChNzZXJ2ZXJfdGltZV91bml4X25zGAIgASgDIjQKEVJlbmV3TGVhc2VSZXF1ZXN0EhAKCGxlYXNlX2lkGAEgASgJEg0KBXR0bF9zGAIgASgNIlUKElJlbmV3TGVhc2VSZXNwb25zZRIiCgVsZWFzZRgBIAEoCzITLm9yZ2NzLmFwaS52MS5MZWFzZRIbChNzZXJ2ZXJfdGltZV91bml4X25zGAIgASgDIicKE1JlbGVhc2VMZWFzZVJlcXVlc3QSEAoIbGVhc2VfaWQYASABKAkiFgoUUmVsZWFzZUxlYXNlUmVzcG9uc2UiNgoSUmV2b2tlTGVhc2VSZXF1ZXN0EhAKCHJvYm90X2lkGAEgASgJEg4KBnJlYXNvbhgCIAEoCSIVChNSZXZva2VMZWFzZVJlc3BvbnNlIiMKD0dldExlYXNlUmVxdWVzdBIQCghyb2JvdF9pZBgBIAEoCSI2ChBHZXRMZWFzZVJlc3BvbnNlEiIKBWxlYXNlGAEgASgLMhMub3JnY3MuYXBpLnYxLkxlYXNlImsKE1NlbmRTZXRwb2ludFJlcXVlc3QSEAoIcm9ib3RfaWQYASABKAkSEAoIbGVhc2VfaWQYAiABKAkSMAoIc2V0cG9pbnQYAyABKAsyHi5vcmdjcy51cnAudjEuVmVsb2NpdHlTZXRwb2ludCJsChRTZW5kU2V0cG9pbnRSZXNwb25zZRISCgpjb21tYW5kX2lkGAEgASgJEhAKCHNlcXVlbmNlGAIgASgEEi4KCmV4cGlyZXNfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIsQIChNJc3N1ZUNvbW1hbmRSZXF1ZXN0EhAKCHJvYm90X2lkGAEgASgJEhAKCGxlYXNlX2lkGAIgASgJEhUKDWV4cGVjdGVkX21vZGUYAyABKAkSEQoJY29uZmlybWVkGAQgASgIEhIKCnJlcXVlc3RfaWQYBSABKAkSKQoEaG9sZBgUIAEoCzIZLm9yZ2NzLnVycC52MS5Ib2xkQ29tbWFuZEgAEjYKC3N0b3BfbW90aW9uGBUgASgLMh8ub3JnY3MudXJwLnYxLlN0b3BNb3Rpb25Db21tYW5kSAASMAoIc2V0X21vZGUYFiABKAsyHC5vcmdjcy51cnAudjEuU2V0TW9kZUNvbW1hbmRIABInCgNhcm0YFyABKAsyGC5vcmdjcy51cnAudjEuQXJtQ29tbWFuZEgAEi0KBmRpc2FybRgYIAEoCzIbLm9yZ2NzLnVycC52MS5EaXNhcm1Db21tYW5kSAASOgoNbWlzc2lvbl9zdGFydBgZIAEoCzIhLm9yZ2NzLnVycC52MS5NaXNzaW9uU3RhcnRDb21tYW5kSAASOgoNbWlzc2lvbl9wYXVzZRgaIAEoCzIhLm9yZ2NzLnVycC52MS5NaXNzaW9uUGF1c2VDb21tYW5kSAASPAoObWlzc2lvbl9yZXN1bWUYGyABKAsyIi5vcmdjcy51cnAudjEuTWlzc2lvblJlc3VtZUNvbW1hbmRIABI6Cg1taXNzaW9uX2Fib3J0GBwgASgLMiEub3JnY3MudXJwLnYxLk1pc3Npb25BYm9ydENvbW1hbmRIABI2CgtyZXR1cm5faG9tZRgdIAEoCzIfLm9yZ2NzLnVycC52MS5SZXR1cm5Ib21lQ29tbWFuZEgAEi8KB3Rha2VvZmYYHiABKAsyHC5vcmdjcy51cnAudjEuVGFrZW9mZkNvbW1hbmRIABIpCgRsYW5kGB8gASgLMhkub3JnY3MudXJwLnYxLkxhbmRDb21tYW5kSAASQwoSc2V0X29wZXJhdGluZ19tb2RlGCAgASgLMiUub3JnY3MudXJwLnYxLlNldE9wZXJhdGluZ01vZGVDb21tYW5kSAASOgoNc2V0X3BhcmFtZXRlchghIAEoCzIhLm9yZ2NzLnVycC52MS5TZXRQYXJhbWV0ZXJDb21tYW5kSAASRgoTY29tcGFzc19jYWxpYnJhdGlvbhgiIAEoCzInLm9yZ2NzLnVycC52MS5Db21wYXNzQ2FsaWJyYXRpb25Db21tYW5kSAASRQoTc2V0X2ZyYW1lX2FsaWdubWVudBgjIAEoCzImLm9yZ2NzLnVycC52MS5TZXRGcmFtZUFsaWdubWVudENvbW1hbmRIABI9Cg9yZXNldF9sb2NhbF9tYXAYJCABKAsyIi5vcmdjcy51cnAudjEuUmVzZXRMb2NhbE1hcENvbW1hbmRIAEIJCgdjb21tYW5kIkQKFElzc3VlQ29tbWFuZFJlc3BvbnNlEiwKB2NvbW1hbmQYASABKAsyGy5vcmdjcy5hcGkudjEuQ29tbWFuZFJlY29yZCI2ChNMaXN0Q29tbWFuZHNSZXF1ZXN0EhAKCHJvYm90X2lkGAEgASgJEg0KBWxpbWl0GAIgASgNIkUKFExpc3RDb21tYW5kc1Jlc3BvbnNlEi0KCGNvbW1hbmRzGAEgAygLMhsub3JnY3MuYXBpLnYxLkNvbW1hbmRSZWNvcmQiJwoTV2F0Y2hDb250cm9sUmVxdWVzdBIQCghyb2JvdF9pZBgBIAEoCSJTCgtMZWFzZUNoYW5nZRIQCghyb2JvdF9pZBgBIAEoCRIiCgVsZWFzZRgCIAEoCzITLm9yZ2NzLmFwaS52MS5MZWFzZRIOCgZyZWFzb24YAyABKAkisgEKFFdhdGNoQ29udHJvbFJlc3BvbnNlEioKBWxlYXNlGAEgASgLMhkub3JnY3MuYXBpLnYxLkxlYXNlQ2hhbmdlSAASLgoHY29tbWFuZBgCIAEoCzIbLm9yZ2NzLmFwaS52MS5Db21tYW5kUmVjb3JkSAASNQoRc2V0cG9pbnRfcmVqZWN0ZWQYAyABKAsyGC5vcmdjcy51cnAudjEuQ29tbWFuZEFja0gAQgcKBWV2ZW50KvABCg1Db21tYW5kU3RhdHVzEh4KGkNPTU1BTkRfU1RBVFVTX1VOU1BFQ0lGSUVEEAASGQoVQ09NTUFORF9TVEFUVVNfREVOSUVEEAESFwoTQ09NTUFORF9TVEFUVVNfU0VOVBACEhsKF0NPTU1BTkRfU1RBVFVTX0FDQ0VQVEVEEAMSGgoWQ09NTUFORF9TVEFUVVNfQVBQTElFRBAEEhsKF0NPTU1BTkRfU1RBVFVTX1JFSkVDVEVEEAUSGQoVQ09NTUFORF9TVEFUVVNfRkFJTEVEEAYSGgoWQ09NTUFORF9TVEFUVVNfRVhQSVJFRBAHMowGCg5Db250cm9sU2VydmljZRJVCgxBY3F1aXJlTGVhc2USIS5vcmdjcy5hcGkudjEuQWNxdWlyZUxlYXNlUmVxdWVzdBoiLm9yZ2NzLmFwaS52MS5BY3F1aXJlTGVhc2VSZXNwb25zZRJPCgpSZW5ld0xlYXNlEh8ub3JnY3MuYXBpLnYxLlJlbmV3TGVhc2VSZXF1ZXN0GiAub3JnY3MuYXBpLnYxLlJlbmV3TGVhc2VSZXNwb25zZRJVCgxSZWxlYXNlTGVhc2USIS5vcmdjcy5hcGkudjEuUmVsZWFzZUxlYXNlUmVxdWVzdBoiLm9yZ2NzLmFwaS52MS5SZWxlYXNlTGVhc2VSZXNwb25zZRJSCgtSZXZva2VMZWFzZRIgLm9yZ2NzLmFwaS52MS5SZXZva2VMZWFzZVJlcXVlc3QaIS5vcmdjcy5hcGkudjEuUmV2b2tlTGVhc2VSZXNwb25zZRJJCghHZXRMZWFzZRIdLm9yZ2NzLmFwaS52MS5HZXRMZWFzZVJlcXVlc3QaHi5vcmdjcy5hcGkudjEuR2V0TGVhc2VSZXNwb25zZRJVCgxTZW5kU2V0cG9pbnQSIS5vcmdjcy5hcGkudjEuU2VuZFNldHBvaW50UmVxdWVzdBoiLm9yZ2NzLmFwaS52MS5TZW5kU2V0cG9pbnRSZXNwb25zZRJVCgxJc3N1ZUNvbW1hbmQSIS5vcmdjcy5hcGkudjEuSXNzdWVDb21tYW5kUmVxdWVzdBoiLm9yZ2NzLmFwaS52MS5Jc3N1ZUNvbW1hbmRSZXNwb25zZRJVCgxMaXN0Q29tbWFuZHMSIS5vcmdjcy5hcGkudjEuTGlzdENvbW1hbmRzUmVxdWVzdBoiLm9yZ2NzLmFwaS52MS5MaXN0Q29tbWFuZHNSZXNwb25zZRJXCgxXYXRjaENvbnRyb2wSIS5vcmdjcy5hcGkudjEuV2F0Y2hDb250cm9sUmVxdWVzdBoiLm9yZ2NzLmFwaS52MS5XYXRjaENvbnRyb2xSZXNwb25zZTABYgZwcm90bzM", [file_google_protobuf_timestamp, file_orgcs_urp_v1_command, file_orgcs_urp_v1_identity]);
+  fileDesc("CiJvcmdjcy9hcGkvdjEvY29udHJvbF9zZXJ2aWNlLnByb3RvEgxvcmdjcy5hcGkudjEi0wEKBUxlYXNlEhAKCGxlYXNlX2lkGAEgASgJEhAKCHJvYm90X2lkGAIgASgJEhMKC29wZXJhdG9yX2lkGAMgASgJEhUKDW9wZXJhdG9yX25hbWUYBCABKAkSLwoLYWNxdWlyZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCmV4cGlyZXNfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhkKEXJlbmV3X2ludGVydmFsX21zGAcgASgNIp0DCg1Db21tYW5kUmVjb3JkEhIKCmNvbW1hbmRfaWQYASABKAkSEAoIcm9ib3RfaWQYAiABKAkSEAoIbGVhc2VfaWQYAyABKAkSEwoLb3BlcmF0b3JfaWQYBCABKAkSJwoEa2luZBgFIAEoDjIZLm9yZ2NzLnVycC52MS5Db21tYW5kS2luZBIrCgZzdGF0dXMYBiABKA4yGy5vcmdjcy5hcGkudjEuQ29tbWFuZFN0YXR1cxIxCg1yZWplY3RfcmVhc29uGAcgASgOMhoub3JnY3MudXJwLnYxLlJlamVjdFJlYXNvbhIPCgdtZXNzYWdlGAggASgJEi0KCWlzc3VlZF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKZXhwaXJlc19hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMAoMY29tcGxldGVkX2F0GAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIUCgxwYXlsb2FkX2pzb24YDCABKAkiNgoTQWNxdWlyZUxlYXNlUmVxdWVzdBIQCghyb2JvdF9pZBgBIAEoCRINCgV0dGxfcxgCIAEoDSJXChRBY3F1aXJlTGVhc2VSZXNwb25zZRIiCgVsZWFzZRgBIAEoCzITLm9yZ2NzLmFwaS52MS5MZWFzZRIbChNzZXJ2ZXJfdGltZV91bml4X25zGAIgASgDIjQKEVJlbmV3TGVhc2VSZXF1ZXN0EhAKCGxlYXNlX2lkGAEgASgJEg0KBXR0bF9zGAIgASgNIlUKElJlbmV3TGVhc2VSZXNwb25zZRIiCgVsZWFzZRgBIAEoCzITLm9yZ2NzLmFwaS52MS5MZWFzZRIbChNzZXJ2ZXJfdGltZV91bml4X25zGAIgASgDIicKE1JlbGVhc2VMZWFzZVJlcXVlc3QSEAoIbGVhc2VfaWQYASABKAkiFgoUUmVsZWFzZUxlYXNlUmVzcG9uc2UiNgoSUmV2b2tlTGVhc2VSZXF1ZXN0EhAKCHJvYm90X2lkGAEgASgJEg4KBnJlYXNvbhgCIAEoCSIVChNSZXZva2VMZWFzZVJlc3BvbnNlIkwKFFRyYW5zZmVyTGVhc2VSZXF1ZXN0EhAKCGxlYXNlX2lkGAEgASgJEhIKCnRvX3N1YmplY3QYAiABKAkSDgoGcmVhc29uGAMgASgJIjsKFVRyYW5zZmVyTGVhc2VSZXNwb25zZRIiCgVsZWFzZRgBIAEoCzITLm9yZ2NzLmFwaS52MS5MZWFzZSIwChxMaXN0RWxpZ2libGVPcGVyYXRvcnNSZXF1ZXN0EhAKCHJvYm90X2lkGAEgASgJIjkKEEVsaWdpYmxlT3BlcmF0b3ISDwoHc3ViamVjdBgBIAEoCRIUCgxkaXNwbGF5X25hbWUYAiABKAkiUgodTGlzdEVsaWdpYmxlT3BlcmF0b3JzUmVzcG9uc2USMQoJb3BlcmF0b3JzGAEgAygLMh4ub3JnY3MuYXBpLnYxLkVsaWdpYmxlT3BlcmF0b3IiIwoPR2V0TGVhc2VSZXF1ZXN0EhAKCHJvYm90X2lkGAEgASgJIjYKEEdldExlYXNlUmVzcG9uc2USIgoFbGVhc2UYASABKAsyEy5vcmdjcy5hcGkudjEuTGVhc2UiawoTU2VuZFNldHBvaW50UmVxdWVzdBIQCghyb2JvdF9pZBgBIAEoCRIQCghsZWFzZV9pZBgCIAEoCRIwCghzZXRwb2ludBgDIAEoCzIeLm9yZ2NzLnVycC52MS5WZWxvY2l0eVNldHBvaW50ImwKFFNlbmRTZXRwb2ludFJlc3BvbnNlEhIKCmNvbW1hbmRfaWQYASABKAkSEAoIc2VxdWVuY2UYAiABKAQSLgoKZXhwaXJlc19hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAi9ggKE0lzc3VlQ29tbWFuZFJlcXVlc3QSEAoIcm9ib3RfaWQYASABKAkSEAoIbGVhc2VfaWQYAiABKAkSFQoNZXhwZWN0ZWRfbW9kZRgDIAEoCRIRCgljb25maXJtZWQYBCABKAgSEgoKcmVxdWVzdF9pZBgFIAEoCRIpCgRob2xkGBQgASgLMhkub3JnY3MudXJwLnYxLkhvbGRDb21tYW5kSAASNgoLc3RvcF9tb3Rpb24YFSABKAsyHy5vcmdjcy51cnAudjEuU3RvcE1vdGlvbkNvbW1hbmRIABIwCghzZXRfbW9kZRgWIAEoCzIcLm9yZ2NzLnVycC52MS5TZXRNb2RlQ29tbWFuZEgAEicKA2FybRgXIAEoCzIYLm9yZ2NzLnVycC52MS5Bcm1Db21tYW5kSAASLQoGZGlzYXJtGBggASgLMhsub3JnY3MudXJwLnYxLkRpc2FybUNvbW1hbmRIABI6Cg1taXNzaW9uX3N0YXJ0GBkgASgLMiEub3JnY3MudXJwLnYxLk1pc3Npb25TdGFydENvbW1hbmRIABI6Cg1taXNzaW9uX3BhdXNlGBogASgLMiEub3JnY3MudXJwLnYxLk1pc3Npb25QYXVzZUNvbW1hbmRIABI8Cg5taXNzaW9uX3Jlc3VtZRgbIAEoCzIiLm9yZ2NzLnVycC52MS5NaXNzaW9uUmVzdW1lQ29tbWFuZEgAEjoKDW1pc3Npb25fYWJvcnQYHCABKAsyIS5vcmdjcy51cnAudjEuTWlzc2lvbkFib3J0Q29tbWFuZEgAEjYKC3JldHVybl9ob21lGB0gASgLMh8ub3JnY3MudXJwLnYxLlJldHVybkhvbWVDb21tYW5kSAASLwoHdGFrZW9mZhgeIAEoCzIcLm9yZ2NzLnVycC52MS5UYWtlb2ZmQ29tbWFuZEgAEikKBGxhbmQYHyABKAsyGS5vcmdjcy51cnAudjEuTGFuZENvbW1hbmRIABJDChJzZXRfb3BlcmF0aW5nX21vZGUYICABKAsyJS5vcmdjcy51cnAudjEuU2V0T3BlcmF0aW5nTW9kZUNvbW1hbmRIABI6Cg1zZXRfcGFyYW1ldGVyGCEgASgLMiEub3JnY3MudXJwLnYxLlNldFBhcmFtZXRlckNvbW1hbmRIABJGChNjb21wYXNzX2NhbGlicmF0aW9uGCIgASgLMicub3JnY3MudXJwLnYxLkNvbXBhc3NDYWxpYnJhdGlvbkNvbW1hbmRIABJFChNzZXRfZnJhbWVfYWxpZ25tZW50GCMgASgLMiYub3JnY3MudXJwLnYxLlNldEZyYW1lQWxpZ25tZW50Q29tbWFuZEgAEj0KD3Jlc2V0X2xvY2FsX21hcBgkIAEoCzIiLm9yZ2NzLnVycC52MS5SZXNldExvY2FsTWFwQ29tbWFuZEgAEjAKCG5hdl90YXNrGCUgASgLMhwub3JnY3MudXJwLnYxLk5hdlRhc2tDb21tYW5kSABCCQoHY29tbWFuZCJEChRJc3N1ZUNvbW1hbmRSZXNwb25zZRIsCgdjb21tYW5kGAEgASgLMhsub3JnY3MuYXBpLnYxLkNvbW1hbmRSZWNvcmQiNgoTTGlzdENvbW1hbmRzUmVxdWVzdBIQCghyb2JvdF9pZBgBIAEoCRINCgVsaW1pdBgCIAEoDSJFChRMaXN0Q29tbWFuZHNSZXNwb25zZRItCghjb21tYW5kcxgBIAMoCzIbLm9yZ2NzLmFwaS52MS5Db21tYW5kUmVjb3JkIicKE1dhdGNoQ29udHJvbFJlcXVlc3QSEAoIcm9ib3RfaWQYASABKAkiUwoLTGVhc2VDaGFuZ2USEAoIcm9ib3RfaWQYASABKAkSIgoFbGVhc2UYAiABKAsyEy5vcmdjcy5hcGkudjEuTGVhc2USDgoGcmVhc29uGAMgASgJIrIBChRXYXRjaENvbnRyb2xSZXNwb25zZRIqCgVsZWFzZRgBIAEoCzIZLm9yZ2NzLmFwaS52MS5MZWFzZUNoYW5nZUgAEi4KB2NvbW1hbmQYAiABKAsyGy5vcmdjcy5hcGkudjEuQ29tbWFuZFJlY29yZEgAEjUKEXNldHBvaW50X3JlamVjdGVkGAMgASgLMhgub3JnY3MudXJwLnYxLkNvbW1hbmRBY2tIAEIHCgVldmVudCrwAQoNQ29tbWFuZFN0YXR1cxIeChpDT01NQU5EX1NUQVRVU19VTlNQRUNJRklFRBAAEhkKFUNPTU1BTkRfU1RBVFVTX0RFTklFRBABEhcKE0NPTU1BTkRfU1RBVFVTX1NFTlQQAhIbChdDT01NQU5EX1NUQVRVU19BQ0NFUFRFRBADEhoKFkNPTU1BTkRfU1RBVFVTX0FQUExJRUQQBBIbChdDT01NQU5EX1NUQVRVU19SRUpFQ1RFRBAFEhkKFUNPTU1BTkRfU1RBVFVTX0ZBSUxFRBAGEhoKFkNPTU1BTkRfU1RBVFVTX0VYUElSRUQQBzLYBwoOQ29udHJvbFNlcnZpY2USVQoMQWNxdWlyZUxlYXNlEiEub3JnY3MuYXBpLnYxLkFjcXVpcmVMZWFzZVJlcXVlc3QaIi5vcmdjcy5hcGkudjEuQWNxdWlyZUxlYXNlUmVzcG9uc2USTwoKUmVuZXdMZWFzZRIfLm9yZ2NzLmFwaS52MS5SZW5ld0xlYXNlUmVxdWVzdBogLm9yZ2NzLmFwaS52MS5SZW5ld0xlYXNlUmVzcG9uc2USVQoMUmVsZWFzZUxlYXNlEiEub3JnY3MuYXBpLnYxLlJlbGVhc2VMZWFzZVJlcXVlc3QaIi5vcmdjcy5hcGkudjEuUmVsZWFzZUxlYXNlUmVzcG9uc2USUgoLUmV2b2tlTGVhc2USIC5vcmdjcy5hcGkudjEuUmV2b2tlTGVhc2VSZXF1ZXN0GiEub3JnY3MuYXBpLnYxLlJldm9rZUxlYXNlUmVzcG9uc2USSQoIR2V0TGVhc2USHS5vcmdjcy5hcGkudjEuR2V0TGVhc2VSZXF1ZXN0Gh4ub3JnY3MuYXBpLnYxLkdldExlYXNlUmVzcG9uc2USWAoNVHJhbnNmZXJMZWFzZRIiLm9yZ2NzLmFwaS52MS5UcmFuc2ZlckxlYXNlUmVxdWVzdBojLm9yZ2NzLmFwaS52MS5UcmFuc2ZlckxlYXNlUmVzcG9uc2UScAoVTGlzdEVsaWdpYmxlT3BlcmF0b3JzEioub3JnY3MuYXBpLnYxLkxpc3RFbGlnaWJsZU9wZXJhdG9yc1JlcXVlc3QaKy5vcmdjcy5hcGkudjEuTGlzdEVsaWdpYmxlT3BlcmF0b3JzUmVzcG9uc2USVQoMU2VuZFNldHBvaW50EiEub3JnY3MuYXBpLnYxLlNlbmRTZXRwb2ludFJlcXVlc3QaIi5vcmdjcy5hcGkudjEuU2VuZFNldHBvaW50UmVzcG9uc2USVQoMSXNzdWVDb21tYW5kEiEub3JnY3MuYXBpLnYxLklzc3VlQ29tbWFuZFJlcXVlc3QaIi5vcmdjcy5hcGkudjEuSXNzdWVDb21tYW5kUmVzcG9uc2USVQoMTGlzdENvbW1hbmRzEiEub3JnY3MuYXBpLnYxLkxpc3RDb21tYW5kc1JlcXVlc3QaIi5vcmdjcy5hcGkudjEuTGlzdENvbW1hbmRzUmVzcG9uc2USVwoMV2F0Y2hDb250cm9sEiEub3JnY3MuYXBpLnYxLldhdGNoQ29udHJvbFJlcXVlc3QaIi5vcmdjcy5hcGkudjEuV2F0Y2hDb250cm9sUmVzcG9uc2UwAWIGcHJvdG8z", [file_google_protobuf_timestamp, file_orgcs_urp_v1_command, file_orgcs_urp_v1_identity, file_orgcs_urp_v1_nav]);
 
 /**
  * @generated from message orgcs.api.v1.Lease
@@ -305,6 +307,112 @@ export const RevokeLeaseResponseSchema: GenMessage<RevokeLeaseResponse> = /*@__P
   messageDesc(file_orgcs_api_v1_control_service, 9);
 
 /**
+ * @generated from message orgcs.api.v1.TransferLeaseRequest
+ */
+export type TransferLeaseRequest = Message<"orgcs.api.v1.TransferLeaseRequest"> & {
+  /**
+   * The caller's current lease.
+   *
+   * @generated from field: string lease_id = 1;
+   */
+  leaseId: string;
+
+  /**
+   * Subject of the operator who receives the lease.
+   *
+   * @generated from field: string to_subject = 2;
+   */
+  toSubject: string;
+
+  /**
+   * @generated from field: string reason = 3;
+   */
+  reason: string;
+};
+
+/**
+ * Describes the message orgcs.api.v1.TransferLeaseRequest.
+ * Use `create(TransferLeaseRequestSchema)` to create a new message.
+ */
+export const TransferLeaseRequestSchema: GenMessage<TransferLeaseRequest> = /*@__PURE__*/
+  messageDesc(file_orgcs_api_v1_control_service, 10);
+
+/**
+ * @generated from message orgcs.api.v1.TransferLeaseResponse
+ */
+export type TransferLeaseResponse = Message<"orgcs.api.v1.TransferLeaseResponse"> & {
+  /**
+   * The new lease, now held by to_subject (new lease_id, fresh expiry).
+   *
+   * @generated from field: orgcs.api.v1.Lease lease = 1;
+   */
+  lease?: Lease | undefined;
+};
+
+/**
+ * Describes the message orgcs.api.v1.TransferLeaseResponse.
+ * Use `create(TransferLeaseResponseSchema)` to create a new message.
+ */
+export const TransferLeaseResponseSchema: GenMessage<TransferLeaseResponse> = /*@__PURE__*/
+  messageDesc(file_orgcs_api_v1_control_service, 11);
+
+/**
+ * @generated from message orgcs.api.v1.ListEligibleOperatorsRequest
+ */
+export type ListEligibleOperatorsRequest = Message<"orgcs.api.v1.ListEligibleOperatorsRequest"> & {
+  /**
+   * @generated from field: string robot_id = 1;
+   */
+  robotId: string;
+};
+
+/**
+ * Describes the message orgcs.api.v1.ListEligibleOperatorsRequest.
+ * Use `create(ListEligibleOperatorsRequestSchema)` to create a new message.
+ */
+export const ListEligibleOperatorsRequestSchema: GenMessage<ListEligibleOperatorsRequest> = /*@__PURE__*/
+  messageDesc(file_orgcs_api_v1_control_service, 12);
+
+/**
+ * @generated from message orgcs.api.v1.EligibleOperator
+ */
+export type EligibleOperator = Message<"orgcs.api.v1.EligibleOperator"> & {
+  /**
+   * @generated from field: string subject = 1;
+   */
+  subject: string;
+
+  /**
+   * @generated from field: string display_name = 2;
+   */
+  displayName: string;
+};
+
+/**
+ * Describes the message orgcs.api.v1.EligibleOperator.
+ * Use `create(EligibleOperatorSchema)` to create a new message.
+ */
+export const EligibleOperatorSchema: GenMessage<EligibleOperator> = /*@__PURE__*/
+  messageDesc(file_orgcs_api_v1_control_service, 13);
+
+/**
+ * @generated from message orgcs.api.v1.ListEligibleOperatorsResponse
+ */
+export type ListEligibleOperatorsResponse = Message<"orgcs.api.v1.ListEligibleOperatorsResponse"> & {
+  /**
+   * @generated from field: repeated orgcs.api.v1.EligibleOperator operators = 1;
+   */
+  operators: EligibleOperator[];
+};
+
+/**
+ * Describes the message orgcs.api.v1.ListEligibleOperatorsResponse.
+ * Use `create(ListEligibleOperatorsResponseSchema)` to create a new message.
+ */
+export const ListEligibleOperatorsResponseSchema: GenMessage<ListEligibleOperatorsResponse> = /*@__PURE__*/
+  messageDesc(file_orgcs_api_v1_control_service, 14);
+
+/**
  * @generated from message orgcs.api.v1.GetLeaseRequest
  */
 export type GetLeaseRequest = Message<"orgcs.api.v1.GetLeaseRequest"> & {
@@ -319,7 +427,7 @@ export type GetLeaseRequest = Message<"orgcs.api.v1.GetLeaseRequest"> & {
  * Use `create(GetLeaseRequestSchema)` to create a new message.
  */
 export const GetLeaseRequestSchema: GenMessage<GetLeaseRequest> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_control_service, 10);
+  messageDesc(file_orgcs_api_v1_control_service, 15);
 
 /**
  * @generated from message orgcs.api.v1.GetLeaseResponse
@@ -338,7 +446,7 @@ export type GetLeaseResponse = Message<"orgcs.api.v1.GetLeaseResponse"> & {
  * Use `create(GetLeaseResponseSchema)` to create a new message.
  */
 export const GetLeaseResponseSchema: GenMessage<GetLeaseResponse> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_control_service, 11);
+  messageDesc(file_orgcs_api_v1_control_service, 16);
 
 /**
  * @generated from message orgcs.api.v1.SendSetpointRequest
@@ -365,7 +473,7 @@ export type SendSetpointRequest = Message<"orgcs.api.v1.SendSetpointRequest"> & 
  * Use `create(SendSetpointRequestSchema)` to create a new message.
  */
 export const SendSetpointRequestSchema: GenMessage<SendSetpointRequest> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_control_service, 12);
+  messageDesc(file_orgcs_api_v1_control_service, 17);
 
 /**
  * @generated from message orgcs.api.v1.SendSetpointResponse
@@ -392,7 +500,7 @@ export type SendSetpointResponse = Message<"orgcs.api.v1.SendSetpointResponse"> 
  * Use `create(SendSetpointResponseSchema)` to create a new message.
  */
 export const SendSetpointResponseSchema: GenMessage<SendSetpointResponse> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_control_service, 13);
+  messageDesc(file_orgcs_api_v1_control_service, 18);
 
 /**
  * @generated from message orgcs.api.v1.IssueCommandRequest
@@ -537,6 +645,12 @@ export type IssueCommandRequest = Message<"orgcs.api.v1.IssueCommandRequest"> & 
      */
     value: ResetLocalMapCommand;
     case: "resetLocalMap";
+  } | {
+    /**
+     * @generated from field: orgcs.urp.v1.NavTaskCommand nav_task = 37;
+     */
+    value: NavTaskCommand;
+    case: "navTask";
   } | { case: undefined; value?: undefined };
 };
 
@@ -545,7 +659,7 @@ export type IssueCommandRequest = Message<"orgcs.api.v1.IssueCommandRequest"> & 
  * Use `create(IssueCommandRequestSchema)` to create a new message.
  */
 export const IssueCommandRequestSchema: GenMessage<IssueCommandRequest> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_control_service, 14);
+  messageDesc(file_orgcs_api_v1_control_service, 19);
 
 /**
  * @generated from message orgcs.api.v1.IssueCommandResponse
@@ -562,7 +676,7 @@ export type IssueCommandResponse = Message<"orgcs.api.v1.IssueCommandResponse"> 
  * Use `create(IssueCommandResponseSchema)` to create a new message.
  */
 export const IssueCommandResponseSchema: GenMessage<IssueCommandResponse> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_control_service, 15);
+  messageDesc(file_orgcs_api_v1_control_service, 20);
 
 /**
  * @generated from message orgcs.api.v1.ListCommandsRequest
@@ -584,7 +698,7 @@ export type ListCommandsRequest = Message<"orgcs.api.v1.ListCommandsRequest"> & 
  * Use `create(ListCommandsRequestSchema)` to create a new message.
  */
 export const ListCommandsRequestSchema: GenMessage<ListCommandsRequest> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_control_service, 16);
+  messageDesc(file_orgcs_api_v1_control_service, 21);
 
 /**
  * @generated from message orgcs.api.v1.ListCommandsResponse
@@ -601,7 +715,7 @@ export type ListCommandsResponse = Message<"orgcs.api.v1.ListCommandsResponse"> 
  * Use `create(ListCommandsResponseSchema)` to create a new message.
  */
 export const ListCommandsResponseSchema: GenMessage<ListCommandsResponse> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_control_service, 17);
+  messageDesc(file_orgcs_api_v1_control_service, 22);
 
 /**
  * @generated from message orgcs.api.v1.WatchControlRequest
@@ -618,7 +732,7 @@ export type WatchControlRequest = Message<"orgcs.api.v1.WatchControlRequest"> & 
  * Use `create(WatchControlRequestSchema)` to create a new message.
  */
 export const WatchControlRequestSchema: GenMessage<WatchControlRequest> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_control_service, 18);
+  messageDesc(file_orgcs_api_v1_control_service, 23);
 
 /**
  * @generated from message orgcs.api.v1.LeaseChange
@@ -649,7 +763,7 @@ export type LeaseChange = Message<"orgcs.api.v1.LeaseChange"> & {
  * Use `create(LeaseChangeSchema)` to create a new message.
  */
 export const LeaseChangeSchema: GenMessage<LeaseChange> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_control_service, 19);
+  messageDesc(file_orgcs_api_v1_control_service, 24);
 
 /**
  * @generated from message orgcs.api.v1.WatchControlResponse
@@ -686,7 +800,7 @@ export type WatchControlResponse = Message<"orgcs.api.v1.WatchControlResponse"> 
  * Use `create(WatchControlResponseSchema)` to create a new message.
  */
 export const WatchControlResponseSchema: GenMessage<WatchControlResponse> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_control_service, 20);
+  messageDesc(file_orgcs_api_v1_control_service, 25);
 
 /**
  * @generated from enum orgcs.api.v1.CommandStatus
@@ -804,6 +918,31 @@ export const ControlService: GenService<{
     methodKind: "unary";
     input: typeof GetLeaseRequestSchema;
     output: typeof GetLeaseResponseSchema;
+  },
+  /**
+   * Hand the caller's live lease to another operator who may drive the same
+   * robot. Only the current holder may call it. The lease_id CHANGES: the
+   * edge sees the old lease revoked and a new one granted, so it commands
+   * hold and drops the old operator's manual input. Audited, including
+   * denials. The target then has to take over (renew) like a fresh grant.
+   *
+   * @generated from rpc orgcs.api.v1.ControlService.TransferLease
+   */
+  transferLease: {
+    methodKind: "unary";
+    input: typeof TransferLeaseRequestSchema;
+    output: typeof TransferLeaseResponseSchema;
+  },
+  /**
+   * Operators (other than the caller) that could take this robot's lease:
+   * the owner and DRIVE grantees. Subject + display name only.
+   *
+   * @generated from rpc orgcs.api.v1.ControlService.ListEligibleOperators
+   */
+  listEligibleOperators: {
+    methodKind: "unary";
+    input: typeof ListEligibleOperatorsRequestSchema;
+    output: typeof ListEligibleOperatorsResponseSchema;
   },
   /**
    * Velocity setpoint, fire-and-forget with a short TTL. Never retried.

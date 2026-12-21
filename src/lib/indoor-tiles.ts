@@ -1,7 +1,7 @@
 // Pure layout and stream-scheduling rules for the indoor (SLAM) tile grid.
 
-/** Live WatchLocalMap streams the tile grid may hold open at once (browser limit is 6 per host; 4 are base streams). */
-export const TILE_STREAM_BUDGET = 2;
+/** Live WatchLocalMap streams the tile grid may hold open at once (project limit is 5 streams per host on plain HTTP; 4 are base streams). */
+export const TILE_STREAM_BUDGET = 1;
 export const ROTATE_MS = 5000;
 
 /** Columns for `count` tiles: 1 = full, 2 = side by side, 3-4 = 2x2, more = 3 columns. */
@@ -11,24 +11,10 @@ export function tileColumns(count: number) {
 
 type R = { id: string; status: string; enabled?: boolean };
 
-/** Indoor candidates: online, enabled, and either no GPS fix or navigating on SLAM (its edge
- * reports a frame_alignment line), even when SLAM makes position valid or a window gives sats. */
-export function activeRobots<T extends R>(
-  robots: T[],
-  snapshots: Record<string, { state?: { satellites?: number } } | undefined>,
-  health: Record<string, { health?: { adapters: { name: string; message?: string }[] } } | undefined> = {},
-) {
-  return robots.filter((r) => {
-    if (r.status !== "online" || r.enabled === false) return false;
-    const h = health[r.id]?.health;
-    const source = h?.adapters.find((a) => a.name === "nav_source")?.message;
-    if (source === "gps") return false;
-    if (source === "slam") return true;
-    return (
-      (snapshots[r.id]?.state?.satellites ?? 0) < 4 ||
-      !!h?.adapters.some((a) => a.name === "frame_alignment")
-    );
-  });
+/** Map tile candidates: every online, enabled robot; a tile only shows once that robot sends a map.
+ * shortcut: robots that never send a map still take a rotation slot, filter by capability if the fleet grows. */
+export function activeRobots<T extends R>(robots: T[]) {
+  return robots.filter((r) => r.status === "online" && r.enabled !== false);
 }
 
 /**
@@ -42,7 +28,9 @@ export function liveIds(
   budget = TILE_STREAM_BUDGET,
 ) {
   if (ids.length <= budget) return ids;
-  const pinned = selectedId && ids.includes(selectedId) ? [selectedId] : [];
+  // With a single slot nothing can be pinned: every robot takes a turn.
+  const pinned =
+    budget > 1 && selectedId && ids.includes(selectedId) ? [selectedId] : [];
   const rest = ids.filter((id) => !pinned.includes(id));
   const slots = budget - pinned.length;
   const start = (tick * slots) % rest.length;

@@ -1,6 +1,8 @@
 "use client";
 // Keeps the app in sync with the backend: streams, registry and session lifecycle.
+import { useLeaseHolderPoll } from "@/lib/backend/lease-holders";
 import { useEffect } from "react";
+import { useTeamPoll } from "@/lib/backend/team-poll";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { useGcs } from "@/lib/store";
 import {
@@ -8,6 +10,7 @@ import {
   putRobot,
   putSnapshot,
   rebuild,
+  ageSnapshots,
   loadHistory,
   loadGcsConfiguration,
 } from "@/lib/backend/store";
@@ -21,6 +24,8 @@ import {
   type WatchTelemetryResponse,
 } from "@/gen/orgcs/api/v1/telemetry_service_pb";
 export function BackendRuntime() {
+  useLeaseHolderPoll();
+  useTeamPoll();
   const api = useBackend((s) => s.api);
   const selectedId = useGcs((s) => s.selectedId);
   const selectedRobot = useBackend((s) => s.registry[selectedId]);
@@ -116,33 +121,10 @@ export function BackendRuntime() {
           });
         },
       );
-    const freshnessTimer = setInterval(() => {
-      const now = performance.now();
-      let changed = false;
-      useBackend.setState((s) => ({
-        snapshots: Object.fromEntries(
-          Object.entries(s.snapshots).map(([id, snapshot]) => {
-            const age =
-              Number(snapshot.ageMs) +
-              Math.max(0, now - (s.arrivals[id] ?? now));
-            const freshness =
-              age >= 10000
-                ? Freshness.OFFLINE
-                : age >= 2000 && snapshot.freshness === Freshness.FRESH
-                  ? Freshness.STALE
-                  : snapshot.freshness;
-            if (freshness !== snapshot.freshness) changed = true;
-            return [
-              id,
-              freshness === snapshot.freshness
-                ? snapshot
-                : { ...snapshot, freshness },
-            ];
-          }),
-        ),
-      }));
-      if (changed) rebuild();
-    }, 500);
+    const freshnessTimer = setInterval(
+      () => ageSnapshots(performance.now()),
+      500,
+    );
     return () => {
       controller.abort();
       clearInterval(freshnessTimer);

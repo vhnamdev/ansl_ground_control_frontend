@@ -1,6 +1,69 @@
 // Vietnamese translations keyed by the English UI strings.
 // Arm/Disarm are kept in English; modes: Idle=Chờ, Manual=Thủ công, Mission=Nhiệm vụ, AI=AI.
 export const vietnamese: Record<string, string> = {
+  "Check gap": "Kiểm tra khe hở",
+  "Gap checked; explore again or return home.":
+    "Đã kiểm tra khe hở; khám phá tiếp hoặc quay về vị trí xuất phát.",
+  "Onboard path": "Đường đi trên robot",
+  "Return home": "Về điểm đầu",
+  Hold: "Giữ vị trí",
+  "Sending…": "Đang gửi…",
+  "Answer the navigation request or stop exploration first.":
+    "Trả lời yêu cầu điều hướng hoặc dừng khám phá trước.",
+  "Onboard navigation": "Điều hướng trên robot",
+  "Navigation proposal": "Đề xuất điều hướng",
+  "Review the robot map before sending a task.":
+    "Kiểm tra bản đồ của robot trước khi gửi nhiệm vụ.",
+  "Pick another option": "Chọn phương án khác",
+  Cost: "Chi phí",
+  Task: "Nhiệm vụ",
+  "Onboard state": "Trạng thái trên robot",
+  "Distance left": "Quãng đường còn lại",
+  Recoveries: "Số lần tự thoát",
+  "Latest request": "Yêu cầu mới nhất",
+  "Skip area": "Bỏ qua khu vực",
+  "Exploration navigation mode": "Chế độ điều hướng khám phá",
+  "Onboard navigation · robot plans and drives":
+    "Điều hướng trên robot · robot tự lập đường và di chuyển",
+  "Web navigation · hop-by-hop fallback":
+    "Điều hướng từ web · dự phòng theo từng chặng",
+  "Start exploration": "Bắt đầu khám phá",
+  ok: "Sẵn sàng",
+  "not installed": "Chưa cài đặt",
+  idle: "Chờ",
+  planning: "Đang lập đường",
+  driving: "Đang di chuyển",
+  recovering: "Đang tự thoát",
+  waiting: "Đang chờ quyết định",
+  returning: "Đang về điểm đầu",
+  holding: "Đang giữ vị trí",
+  done: "Hoàn thành",
+  stuck: "Bị kẹt",
+  decide: "Cần quyết định",
+  battery: "Pin yếu",
+  link_lost_returning: "Mất kết nối, đang tự về",
+  error: "Lỗi",
+  "This option is not supported by the task protocol.":
+    "Giao thức nhiệm vụ chưa hỗ trợ phương án này.",
+  "Exploration finished; return to the recorded home.":
+    "Đã khám phá xong; quay về điểm đầu đã ghi.",
+  "No frontier remains; return home.":
+    "Không còn vùng biên để khám phá; quay về điểm đầu.",
+  "Battery is low; return home.": "Pin yếu; quay về điểm đầu.",
+  "Onboard recovery was exhausted; choose a safe next task.":
+    "Robot đã thử hết các cách tự thoát; hãy chọn nhiệm vụ an toàn tiếp theo.",
+  "Link lost; robot is returning home locally.":
+    "Mất kết nối; robot đang tự quay về điểm đầu.",
+  "Onboard navigation failed; hold for inspection.":
+    "Điều hướng trên robot gặp lỗi; giữ vị trí để kiểm tra.",
+  "Robot is home.": "Robot đã về điểm đầu.",
+  "Onboard navigation: preparing tasks…":
+    "Điều hướng trên robot: đang chuẩn bị nhiệm vụ…",
+  "Onboard navigation: waiting for robot requests or operator confirmation.":
+    "Điều hướng trên robot: chờ yêu cầu từ robot hoặc xác nhận của người vận hành.",
+  "Both robots are home. Merge maps is ready.":
+    "Cả hai robot đã về điểm đầu. Có thể ghép bản đồ.",
+  "Onboard navigation stopped.": "Đã dừng điều hướng trên robot.",
   "Missions sent": "Nhiệm vụ đã gửi",
   "Missions sent list": "Danh sách nhiệm vụ đã gửi",
   Pending: "Đang chờ",
@@ -405,6 +468,11 @@ export const vietnamese: Record<string, string> = {
   Started: "Đã bắt đầu",
   Rejected: "Bị từ chối",
   "Stop sent": "Đã gửi STOP",
+  "Stopped, disarmed, MANUAL": "Đã dừng, tắt động cơ, chuyển MANUAL",
+  "not disarmed": "chưa tắt động cơ",
+  "MANUAL failed": "chuyển MANUAL thất bại",
+  "Waiting for the leader": "Đang chờ robot dẫn đầu",
+  "Preparing follower": "Đang chuẩn bị robot bám theo",
   ready: "sẵn sàng",
   READY: "SẴN SÀNG",
   "NO MISSION": "KHÔNG NHIỆM VỤ",
@@ -415,6 +483,8 @@ export const vietnamese: Record<string, string> = {
     "Điều khiển hoặc telemetry backend chưa kết nối.",
   "Wait for fresh robot telemetry.": "Hãy chờ telemetry robot mới.",
   "Wait for a fresh RC link state.": "Hãy chờ trạng thái liên kết RC mới.",
+  "No valid position (no GPS fix): the robot cannot drive a waypoint mission. Wait for GPS outdoors.":
+    "Chưa có vị trí hợp lệ (chưa có GPS): robot không chạy được mission theo waypoint. Ra ngoài trời chờ GPS.",
   "Another operator holds control.":
     "Người vận hành khác đang giữ quyền điều khiển.",
   "This uploaded mission has already ended.":
@@ -640,6 +710,12 @@ export const vietnamese: Record<string, string> = {
   "Confirm simulated HOLD": "Xác nhận HOLD mô phỏng",
   "Confirm simulated resume": "Xác nhận tiếp tục mô phỏng",
   Overview: "Tổng quan",
+  "Single robot": "Một robot",
+  "Watch one robot, drive it by hand or run its mission":
+    "Theo dõi một robot, lái bằng tay hoặc chạy nhiệm vụ của nó",
+  "Multi-robot": "Nhiều robot",
+  "Stop the running team first": "Hãy dừng đội đang chạy trước",
+  "Stop the running swarm first": "Hãy dừng bầy đang chạy trước",
   "Live operations": "Vận hành trực tiếp",
   Missions: "Nhiệm vụ",
   Robots: "Robot",
@@ -721,6 +797,11 @@ export const vietnamese: Record<string, string> = {
   Diagnostics: "Chẩn đoán",
   "Updated just now": "Vừa cập nhật",
   "Ground speed": "Tốc độ mặt đất",
+  Attitude: "Tư thế",
+  "stale attitude": "tư thế cũ",
+  last: "gần nhất",
+  "no attitude": "không có tư thế",
+  "no heading": "không có hướng",
   Heading: "Hướng",
   "Signal quality": "Chất lượng tín hiệu",
   Battery: "Pin",
@@ -882,6 +963,10 @@ export const vietnamese: Record<string, string> = {
   Geofence: "Geofence",
   "Schematic campus · WGS84": "Khuôn viên sơ đồ · WGS84",
   "Preparing your workspace…": "Đang chuẩn bị không gian làm việc…",
+  "Swarm target": "Mục tiêu bầy",
+  "Swarm area point": "Điểm vùng bầy",
+  "Search area point": "Điểm vùng tìm kiếm",
+  "Drag to move": "Kéo để di chuyển",
   "Drag to move · arrow keys to adjust":
     "Kéo để di chuyển · phím mũi tên để tinh chỉnh",
   "YOUR OPERATIONS, CONNECTED": "VẬN HÀNH CỦA BẠN, KẾT NỐI",
@@ -1092,6 +1177,8 @@ export const vietnamese: Record<string, string> = {
   "Select camera": "Chọn camera",
   "Move camera panel": "Di chuyển bảng camera",
   "Indoor map": "Bản đồ trong nhà",
+  "Draw map": "Vẽ bản đồ",
+  "Live robot maps": "Bản đồ robot đang vẽ",
   Indoor: "Trong nhà",
   "Move Indoor map panel": "Di chuyển bảng bản đồ trong nhà",
   "No SLAM map from this robot yet": "Robot này chưa gửi bản đồ SLAM",
@@ -1127,8 +1214,8 @@ export const vietnamese: Record<string, string> = {
   "Control lease lost.": "Đã mất quyền thuê điều khiển.",
   "Alignment commands accepted. Waiting for robot health.":
     "Lệnh căn chỉnh đã được chấp nhận. Đang chờ báo cáo trạng thái robot.",
-  "Real robots are not in one shared SLAM frame: the same target means different places. Align them in Indoor map → Merged map → Use for navigation.":
-    "Các robot thật chưa dùng chung một hệ tọa độ SLAM: cùng một mục tiêu sẽ chỉ đến những nơi khác nhau. Hãy căn chỉnh trong Bản đồ trong nhà → Bản đồ chung → Dùng để điều hướng.",
+  "Real robots are not in one shared SLAM frame: the same target means different places. Align them in SLAM → Merge maps → Use for Swarm.":
+    "Các robot thật chưa dùng chung một hệ tọa độ SLAM: cùng một mục tiêu sẽ chỉ đến những nơi khác nhau. Hãy căn chỉnh trong SLAM → Ghép bản đồ → Dùng cho Swarm.",
   "Include simulated robots": "Gồm cả robot mô phỏng",
   "Outdoor map": "Bản đồ ngoài trời",
   "Map type": "Loại bản đồ",
@@ -1430,4 +1517,428 @@ export const vietnamese: Record<string, string> = {
   Finished: "Hoàn tất",
   Skill: "Kỹ năng",
   Tool: "Công cụ",
+  // Swarm planning, guides and controller status.
+  Swarm: "Bầy robot",
+  "SWARM OPERATIONS": "ĐIỀU HÀNH BẦY ROBOT",
+  "Matching robots, one shared goal.": "Robot cùng loại, một mục tiêu chung.",
+  "Swarm robots": "Robot trong bầy",
+  "Select 2–8 ground robots of the same type.":
+    "Chọn 2–8 robot mặt đất cùng loại.",
+  "Select ground robots of the same vehicle type.":
+    "Chọn các robot mặt đất có cùng loại phương tiện.",
+  "Ground robots only.": "Chỉ dùng robot mặt đất.",
+  "Robot is offline.": "Robot đang ngoại tuyến.",
+  "A fresh valid position is required.": "Cần vị trí hợp lệ và mới cập nhật.",
+  "Use GPS on every robot, or SLAM aligned to the same reference.":
+    "Dùng GPS trên mọi robot, hoặc SLAM đã căn chỉnh theo cùng mốc tham chiếu.",
+  "Connect the backend first.": "Kết nối máy chủ trước.",
+  "End Team and other fleet missions before starting Swarm.":
+    "Kết thúc Team và các nhiệm vụ đội robot khác trước khi khởi động bầy.",
+  "Speed must be above 0 and at most 0.25 m/s.":
+    "Tốc độ phải lớn hơn 0 và không quá 0,25 m/s.",
+  "Spacing must be ≥1.5 m; follow distance must be ≥2 m.":
+    "Khoảng cách phải ≥1,5 m; khoảng cách bám theo phải ≥2 m.",
+  "Follow needs two robots and a selected leader.":
+    "Bám theo cần hai robot và một robot dẫn đầu được chọn.",
+  "Every moving robot must support waypoint missions.":
+    "Mọi robot di chuyển phải hỗ trợ nhiệm vụ điểm mốc.",
+  "Formation requires mission pause and resume on every robot.":
+    "Đội hình yêu cầu mọi robot hỗ trợ tạm dừng và tiếp tục nhiệm vụ.",
+  Formation: "Đội hình",
+  "Area coverage": "Phủ vùng",
+  "Rendezvous / Surround": "Tập kết / Bao quanh",
+  "Follow the leader": "Bám theo robot dẫn đầu",
+  Behaviour: "Hành vi",
+  "Formation guide": "Hướng dẫn đội hình",
+  "Area coverage guide": "Hướng dẫn phủ vùng",
+  "Rendezvous guide": "Hướng dẫn tập kết",
+  "Follow guide": "Hướng dẫn bám theo",
+  "Select matching robots in a shared frame. Formation requires mission pause and resume support.":
+    "Chọn robot cùng loại trong hệ tọa độ chung. Đội hình cần hỗ trợ tạm dừng và tiếp tục nhiệm vụ.",
+  "Click a target on the map. Choose line-abreast or column, spacing and speed.":
+    "Nhấp mục tiêu trên bản đồ. Chọn hàng ngang hoặc hàng dọc, khoảng cách và tốc độ.",
+  "Review the slots and distances, then Start. Each robot visits its form-up slot, then its target slot. A robot ahead by more than one spacing pauses until its partners catch up.":
+    "Kiểm tra vị trí và quãng đường rồi bắt đầu. Mỗi robot đi qua vị trí vào đội hình rồi đến vị trí đích. Robot đi trước quá một khoảng cách sẽ tạm dừng chờ các robot khác.",
+  "Select matching robots in a shared frame and an open, simple polygon with room for car-like turns.":
+    "Chọn robot cùng loại trong hệ tọa độ chung và đa giác đơn thoáng, đủ chỗ cho xe quay vòng.",
+  "Choose Draw search area, click at least three polygon vertices, then Finish area. Set lane spacing and return to start. A small area gives few lanes: the review lists the lane legs per robot, so reduce lane spacing for a denser sweep.":
+    "Chọn Vẽ vùng tìm kiếm, nhấp ít nhất ba đỉnh rồi Hoàn tất vùng. Đặt khoảng cách luống và tùy chọn trở về điểm xuất phát. Vùng nhỏ chỉ có ít luống: màn xem lại hiển thị số luống mỗi robot, hãy giảm khoảng cách luống để quét dày hơn.",
+  "Review the coloured paths, then Start. Robots survey separate strips concurrently. Return to start sends each robot a final waypoint mission to its recorded start.":
+    "Kiểm tra các đường màu rồi bắt đầu. Robot quét các dải riêng đồng thời. Trở về điểm xuất phát gửi nhiệm vụ điểm mốc cuối về vị trí ban đầu đã lưu.",
+  "Crossing or closely spaced coverage paths are blocked. Reposition robots beside their strips or adjust the area and lane spacing.":
+    "Đường phủ vùng giao nhau hoặc quá gần bị chặn. Đặt robot cạnh dải của mình hoặc chỉnh vùng và khoảng cách luống.",
+  "Select matching robots in a shared frame with clear approaches to the target.":
+    "Chọn robot cùng loại trong hệ tọa độ chung, có đường tiếp cận mục tiêu thông thoáng.",
+  "Click a point on the map. Choose Meet with side-by-side spacing, or Surround with a circle radius of at least 2 m.":
+    "Nhấp một điểm trên bản đồ. Chọn Tập kết với khoảng cách ngang, hoặc Bao quanh với bán kính ít nhất 2 m.",
+  "Review each assigned slot, then Start. Each robot runs one waypoint mission. Meet slots are arranged across the approach heading; vehicle orientation at arrival is controlled by PX4.":
+    "Kiểm tra vị trí được gán rồi bắt đầu. Mỗi robot chạy một nhiệm vụ điểm mốc. Các vị trí tập kết nằm ngang hướng tiếp cận; PX4 điều khiển hướng xe khi đến.",
+  "Select two matching robots in a shared frame. Choose the leader and place the follower behind it, at least 2 m away.":
+    "Chọn hai robot cùng loại trong hệ tọa độ chung. Chọn robot dẫn đầu và đặt robot bám theo phía sau, cách ít nhất 2 m.",
+  "Set follow distance (at least 2 m), review the approach, then Start. Only the follower receives Swarm missions.":
+    "Đặt khoảng cách bám theo (ít nhất 2 m), kiểm tra đường tiếp cận rồi bắt đầu. Chỉ robot bám theo nhận nhiệm vụ của bầy.",
+  "Every 2 s the follower replans behind the leader using motion course, or heading while stationary. It stops and waits within 2 m; missing or stale leader position for more than 2 s stops following.":
+    "Cứ 2 giây, robot bám theo tính lại điểm phía sau theo hướng chuyển động, hoặc hướng xe khi đứng yên. Nó dừng chờ khi cách dưới 2 m; vị trí robot dẫn đầu thiếu hoặc cũ quá 2 giây sẽ kết thúc bám theo.",
+  "Stop swarm cancels the controller and sends STOP to every selected robot, including the leader.":
+    "Dừng bầy hủy bộ điều khiển và gửi STOP tới mọi robot đã chọn, kể cả robot dẫn đầu.",
+  "Keep people and obstacles at least 3 m clear. Stay near Stop swarm. Mission collision avoidance is active onboard. Use at most 0.25 m/s and leave room for wide turns; cars cannot turn in place.":
+    "Giữ người và vật cản cách ít nhất 3 m. Luôn sẵn sàng nhấn Dừng bầy. Tránh va chạm trên robot hoạt động trong nhiệm vụ. Dùng tối đa 0,25 m/s và chừa chỗ quay vòng rộng; xe không thể xoay tại chỗ.",
+  "Keep this browser connected and awake. These are waypoint plans, not guaranteed vehicle trajectories; GPS error and turning radius require an open-site trial.":
+    "Giữ trình duyệt luôn kết nối và hoạt động. Kế hoạch điểm mốc không bảo đảm quỹ đạo xe; cần thử ở nơi thoáng để kiểm tra sai số GPS và bán kính quay.",
+  Parameters: "Tham số",
+  Shape: "Dạng đội hình",
+  "Line-abreast": "Hàng ngang",
+  Column: "Hàng dọc",
+  "Spacing (m)": "Khoảng cách (m)",
+  "Lane spacing (m)": "Khoảng cách luống (m)",
+  "lane legs": "đoạn làn",
+  "Too many lane waypoints for one robot. Increase lane spacing or draw a smaller area.":
+    "Quá nhiều điểm lộ trình cho một robot. Hãy tăng khoảng cách làn hoặc vẽ vùng nhỏ hơn.",
+  "Return to start": "Trở về điểm xuất phát",
+  Meet: "Tập kết",
+  Surround: "Bao quanh",
+  "Radius (m)": "Bán kính (m)",
+  Leader: "Robot dẫn đầu",
+  "Choose leader": "Chọn robot dẫn đầu",
+  "Follow distance (m)": "Khoảng cách bám theo (m)",
+  "Speed (m/s)": "Tốc độ (m/s)",
+  "Click a target on the map.": "Nhấp mục tiêu trên bản đồ.",
+  "Stop swarm": "Dừng bầy",
+  "Start swarm": "Bắt đầu bầy",
+  "Confirm swarm plan": "Xác nhận kế hoạch bầy",
+  "Confirm start swarm": "Xác nhận bắt đầu bầy",
+  "Starting may arm the robots and begin motion. Confirm only when the area is clear.":
+    "Bắt đầu có thể kích hoạt và di chuyển robot. Chỉ xác nhận khi khu vực đã thông thoáng.",
+  "Swarm events": "Sự kiện bầy",
+  "Robot status": "Trạng thái robot",
+  "Taking control": "Đang nhận quyền điều khiển",
+  "Uploading mission": "Đang tải nhiệm vụ",
+  "Mission started": "Đã bắt đầu nhiệm vụ",
+  "Waiting for mission": "Đang chờ nhiệm vụ",
+  Moving: "Đang di chuyển",
+  "Mission state": "Trạng thái nhiệm vụ",
+  "Leader under operator control": "Robot dẫn đầu do người vận hành điều khiển",
+  "Waiting for separation": "Đang chờ đủ khoảng cách",
+  "Waiting for safe approach": "Đang chờ đường tiếp cận an toàn",
+  Following: "Đang bám theo",
+  "Paused for partner": "Tạm dừng chờ robot khác",
+  "Returning to start": "Đang về điểm xuất phát",
+  "Plan accepted": "Đã chấp nhận kế hoạch",
+  "Swarm ended": "Bầy đã kết thúc",
+  "Keep Swarm plans within 500 m.": "Giữ kế hoạch bầy trong phạm vi 500 m.",
+  "Coverage routes are too close or cross. Reposition robots, enlarge the area or change lane spacing.":
+    "Các đường phủ vùng quá gần hoặc giao nhau. Đặt lại robot, mở rộng vùng hoặc chỉnh khoảng cách luống.",
+  "Leader heading is invalid.": "Hướng robot dẫn đầu không hợp lệ.",
+  "Keep the follower at least 2 m from its leader.":
+    "Giữ robot bám theo cách robot dẫn đầu ít nhất 2 m.",
+  "Follower approach passes too close to the leader. Reposition it behind the leader.":
+    "Đường tiếp cận quá gần robot dẫn đầu. Đặt robot bám theo phía sau.",
+  "Choose a target beyond the formation spacing.":
+    "Chọn mục tiêu xa hơn khoảng cách đội hình.",
+  "Click a valid target on the map.": "Nhấp mục tiêu hợp lệ trên bản đồ.",
+  "Stop the current swarm first.": "Dừng bầy hiện tại trước.",
+  "Robots moved or their frame changed. Review a new plan.":
+    "Robot đã di chuyển hoặc hệ tọa độ thay đổi. Kiểm tra kế hoạch mới.",
+  "Swarm stopped by operator.": "Người vận hành đã dừng bầy.",
+  "Formation needs 2+ robots and spacing ≥1.5 m.":
+    "Đội hình cần ít nhất 2 robot và khoảng cách ≥1,5 m.",
+  "Increase surround radius to keep slots separated.":
+    "Tăng bán kính bao quanh để giữ khoảng cách giữa các vị trí.",
+  "Choose 2–8 robots and one slot each.":
+    "Chọn 2–8 robot và mỗi robot một vị trí.",
+  "Planned separation is below the minimum distance.":
+    "Khoảng cách theo kế hoạch nhỏ hơn mức tối thiểu.",
+  "No separated, non-crossing assignment. Reposition robots or change target.":
+    "Không thể gán vị trí đủ cách và không giao nhau. Đặt lại robot hoặc đổi mục tiêu.",
+  "Draw a polygon of at least 1 m² for 2–8 robots.":
+    "Vẽ đa giác ít nhất 1 m² cho 2–8 robot.",
+  "Use a simple coverage polygon without self-intersections.":
+    "Dùng đa giác phủ vùng đơn, không tự cắt.",
+  "Coverage strips are too small.": "Các dải phủ vùng quá nhỏ.",
+  "Follow distance must be ≥2 m and heading valid.":
+    "Khoảng cách bám theo phải ≥2 m và hướng phải hợp lệ.",
+  "Position unavailable before upload.":
+    "Không có vị trí trước khi tải nhiệm vụ.",
+  "Mission was replaced outside Swarm.":
+    "Nhiệm vụ đã bị thay thế bên ngoài chế độ bầy.",
+  "No position progress for 30 s.": "Không di chuyển trong 30 giây.",
+  "Waypoint timeout.": "Quá thời gian đến điểm mốc.",
+  "Follower mission was replaced.": "Nhiệm vụ bám theo đã bị thay thế.",
+  "Follower waypoint timeout.": "Quá thời gian đến điểm mốc bám theo.",
+  "Backend connection lost.": "Mất kết nối máy chủ.",
+  "Navigation frame changed. Review a new plan.":
+    "Hệ tọa độ dẫn đường đã thay đổi. Kiểm tra kế hoạch mới.",
+  "Another team or fleet controller took control.":
+    "Bộ điều khiển Team hoặc đội khác đã nhận quyền điều khiển.",
+  "Position, connection or control lease lost.":
+    "Mất vị trí, kết nối hoặc quyền điều khiển.",
+  "Robot separation below the planned minimum.":
+    "Khoảng cách robot nhỏ hơn mức tối thiểu đã lập kế hoạch.",
+  "Coordinator did not create a logging session.":
+    "Bộ điều phối không tạo được phiên ghi nhật ký.",
+  "No positions.": "Không có vị trí.",
+  Completed: "Đã hoàn thành",
+  Ready: "Sẵn sàng",
+  Paused: "Đã tạm dừng",
+  "STOP sent": "Đã gửi STOP",
+  SLAM: "SLAM",
+  Yes: "Có",
+  No: "Không",
+  stopped: "đã dừng",
+  completed: "đã hoàn thành",
+  Mode: "Chế độ",
+  Waypoint: "Điểm mốc",
+  "Mission ABORTED.": "Nhiệm vụ đã bị hủy.",
+  "Mission FAILED.": "Nhiệm vụ thất bại.",
+  "Follower mission ABORTED.": "Nhiệm vụ bám theo đã bị hủy.",
+  "Follower mission FAILED.": "Nhiệm vụ bám theo thất bại.",
+  "Leader mission stopped.": "Nhiệm vụ robot dẫn đầu đã dừng.",
+  "Follower too close to leader.": "Robot bám theo quá gần robot dẫn đầu.",
+  "Coverage turns leave the polygon. Change the area or lane spacing.":
+    "Đường quay của nhiệm vụ phủ vùng ra ngoài đa giác. Đổi vùng hoặc khoảng cách luống.",
+  "Reading both maps and matching them…": "Đang đọc hai bản đồ và so khớp…",
+  "1/3 Wall edges of each map": "1/3 Cạnh tường của từng bản đồ",
+  "2/3 Comparing edges: sliding one map onto the other":
+    "2/3 So sánh cạnh: trượt bản đồ này khớp lên bản đồ kia",
+  "3/3 One merged map": "3/3 Bản đồ đã ghép",
+  "Edges matching": "Cạnh khớp",
+  "Maps agree": "Hai bản đồ khớp",
+  "Not confident: best guess": "Chưa chắc chắn: ghép gần đúng nhất",
+  score: "điểm khớp",
+  overlap: "chồng lấp",
+  Close: "Đóng",
+  "Stop the team first, then merge.": "Dừng team trước rồi mới ghép.",
+  "Needs maps from two robots.": "Cần bản đồ của hai robot.",
+  "Run the team first; merge unlocks after Stop team.":
+    "Chạy team trước; nút ghép bật sau khi Stop team.",
+  "Use for Swarm": "Dùng cho Swarm",
+  "Clear shared frame": "Gỡ khung chung",
+  "Shared frame cleared.": "Đã gỡ khung chung.",
+  "Shared frame set: Swarm can use the indoor map.":
+    "Đã căn khung chung: Swarm dùng được bản đồ indoor.",
+  "Align both robots to this merge (robots must be disarmed).":
+    "Căn hai xe theo bản đồ ghép này (xe phải disarm).",
+  "The maps do not agree enough to share a frame.":
+    "Hai bản đồ chưa khớp đủ để dùng chung khung.",
+  "No merged map yet: SLAM → Stop team → Merge maps → Use for Swarm.":
+    "Chưa có bản đồ ghép: SLAM → Stop team → Ghép bản đồ → Dùng cho Swarm.",
+  "The robots do not share this map's frame yet: open Merge maps and press Use for Swarm (robots disarmed).":
+    "Hai xe chưa dùng chung khung của bản đồ này: mở Ghép bản đồ và bấm Dùng cho Swarm (xe disarm).",
+  "Waiting for the reference robot's SLAM pose and position…":
+    "Đang chờ vị trí SLAM và vị trí PX4 của xe gốc…",
+  "Self-check not reporting": "Xe chưa gửi kết quả tự kiểm tra",
+  "Robot checks": "Tự kiểm tra xe",
+  "All checks OK": "Mọi mục kiểm tra đều ổn",
+  "LiDAR link": "Kết nối LiDAR",
+  "SLAM service": "Dịch vụ SLAM",
+  "Local map": "Bản đồ cục bộ",
+  "Collision avoidance": "Tránh va chạm",
+  "CA bridge": "Cầu nối CA",
+  "Pixhawk USB": "USB Pixhawk",
+  "CA → Pixhawk link": "Dây CA → Pixhawk (FTDI)",
+  Steering: "Bánh lái",
+  Drive: "Chạy / ga",
+  You: "Bạn",
+  Robot: "Robot",
+  "Tasks assigned": "Đã giao việc",
+  "Asks back": "Hỏi lại",
+  Refused: "Từ chối",
+  Answer: "Trả lời",
+  Noted: "Ghi nhận",
+  Error: "Lỗi",
+  "Understood by": "Hiểu bởi",
+  "Answered by": "Trả lời bởi",
+  "Team chat": "Trò chuyện với đội",
+  "Type a command below. The AI's understanding and answer appear here.":
+    "Gõ lệnh ở dưới. Cách AI hiểu và trả lời sẽ hiện ở đây.",
+  "Clear chat": "Xoá trò chuyện",
+  "AI sends tasks itself (no Send)":
+    "AI tự gửi việc xuống xe (không cần bấm Send)",
+  selected: "đã chọn",
+  "Search robots": "Tìm robot",
+  "Robot type": "Loại robot",
+  "Select all shown": "Chọn tất cả đang hiển thị",
+  "Clear selection": "Bỏ chọn",
+  Details: "Chi tiết",
+  Chat: "Trò chuyện",
+  "Team robots": "Robot của đội",
+  "No indoor map yet: it appears after SLAM → Stop team → Merge maps (Multi-robot).":
+    "Chưa có bản đồ trong nhà: bản đồ xuất hiện sau SLAM → Stop team → Ghép bản đồ (Multi-robot).",
+  "Only the reference robot is placed: the other joins after Merge maps → Use for Swarm (robots disarmed).":
+    "Chỉ hiện xe gốc: xe còn lại xuất hiện sau Ghép bản đồ → Dùng cho Swarm (xe disarm).",
+  "Pick the leader option. Manual: after Start a control pad for the leader appears here; arm the leader, enable keyboard or gamepad and drive it. Mission: the leader starts the mission already uploaded to it (Single robot → Missions) and the follower only moves once the leader has moved 0.5 m. Keep the leader's speed at or below the follower speed. Stop any other fleet controller first.":
+    "Chọn tùy chọn cho xe dẫn đầu. Lái tay: sau khi Start, bảng điều khiển xe dẫn đầu hiện ở đây; arm xe, bật bàn phím hoặc tay cầm rồi lái. Mission: xe dẫn đầu chạy mission đã tải lên (Single robot → Missions) và xe bám theo chỉ chạy khi xe dẫn đầu đã di chuyển 0,5 m. Giữ tốc độ xe dẫn đầu không vượt tốc độ xe bám theo. Hãy dừng mọi bộ điều khiển đội xe khác trước.",
+  "Leader option": "Tùy chọn xe dẫn đầu",
+  Manual: "Lái tay",
+  "Leader control": "Điều khiển xe dẫn đầu",
+  "After Start swarm, the leader's control pad appears below. Arm the leader first (RC or Control).":
+    "Sau khi bấm Start swarm, bảng điều khiển xe dẫn đầu hiện ở bên dưới. Hãy arm xe dẫn đầu trước (RC hoặc Control).",
+  "Upload a mission to the leader in Single robot → Missions first.":
+    "Hãy tải mission lên xe dẫn đầu trong Single robot → Missions trước.",
+  "The leader's uploaded mission already ran: upload it again in Single robot → Missions.":
+    "Mission đã tải lên xe dẫn đầu đã chạy xong: tải lại trong Single robot → Missions.",
+  "Waiting for the leader to move": "Đang chờ xe dẫn đầu di chuyển",
+  "Leader mission running": "Mission của xe dẫn đầu đang chạy",
+  "Emergency stop": "Dừng khẩn cấp",
+  "STOP sent to all robots": "Đã gửi STOP cho mọi robot",
+  "Press and hold to confirm": "Nhấn giữ để xác nhận",
+  "Keep holding…": "Giữ tiếp…",
+  "Robots that will move": "Robot sẽ di chuyển",
+  "Hold to start": "Giữ để bắt đầu",
+  "Take control in the Control panel first":
+    "Hãy lấy quyền điều khiển trong bảng Điều khiển trước",
+  "Simulated robot": "Robot mô phỏng",
+  SIM: "SIM",
+  "Seconds since the last message from the robot":
+    "Thời gian kể từ tin nhắn cuối của robot",
+  "Center on map": "Căn giữa bản đồ",
+  "This robot does not support HOLD": "Robot này không hỗ trợ HOLD",
+  "Hold position (PX4 HOLD)": "Giữ vị trí (PX4 HOLD)",
+  "This robot does not support return home": "Robot này không hỗ trợ quay về",
+  "Press and hold to return home": "Nhấn giữ để quay về",
+  "Open control panel": "Mở bảng điều khiển",
+  "Selected robot status": "Trạng thái robot đã chọn",
+  Positioning: "Định vị",
+  "Seconds since the last message": "Thời gian kể từ tin nhắn cuối",
+  "Settings panel": "Bảng thiết lập",
+  "Collapse settings panel": "Thu gọn bảng thiết lập",
+  "Expand settings panel": "Mở bảng thiết lập",
+  Return: "Quay về",
+  "Press and hold to resume": "Nhấn giữ để tiếp tục",
+  Resumed: "Đã tiếp tục",
+  "Robot offline": "Robot ngoại tuyến",
+  "No camera fitted on this robot": "Robot này không có camera",
+  "No stream": "Không có luồng video",
+  "Stream frozen": "Luồng video bị đứng",
+  "last scan": "lần quét cuối",
+  "Waiting for the first scan": "Đang chờ lần quét đầu tiên",
+  "No LiDAR on this robot": "Robot này không có LiDAR",
+  "Presentation mode": "Chế độ trình chiếu",
+  "Presentation mode: larger labels, only the map, robot cards and STOP":
+    "Chế độ trình chiếu: chữ lớn, chỉ bản đồ, thẻ robot và STOP",
+  "Text density": "Mật độ chữ",
+  Comfortable: "Thoải mái",
+  Compact: "Gọn",
+  Held: "Đang giữ",
+  Free: "Trống",
+  "Who controls this robot": "Ai đang điều khiển robot này",
+  "Release your control so another operator can take it. Hand-over to a named operator needs a backend change.":
+    "Nhả quyền điều khiển để người vận hành khác nhận. Bàn giao cho một người cụ thể cần thay đổi ở backend.",
+  "Approve and start": "Phê duyệt và bắt đầu",
+  robot: "robot",
+  "Press and hold to approve and start": "Nhấn giữ để phê duyệt và bắt đầu",
+  "MAP LAYERS": "LỚP BẢN ĐỒ",
+  "Planned routes": "Tuyến đã lập",
+  "Driven paths": "Đường đã đi",
+  "Covered area and lanes": "Vùng đã phủ và làn quét",
+  "No-go zones and obstacles": "Vùng cấm và chướng ngại",
+  Detections: "Phát hiện",
+  "Link quality from the message delay: amber from 2 s, red from 5 s":
+    "Chất lượng liên lạc theo độ trễ: vàng từ 2 s, đỏ từ 5 s",
+  "Video bit rate": "Tốc độ bit video",
+  "Lost-link action": "Hành động khi mất liên lạc",
+  "No robot or configuration field reports what the robot does when the link is lost.":
+    "Không có trường robot hay cấu hình nào cho biết robot làm gì khi mất liên lạc.",
+  "Camera views": "Hình ảnh camera",
+  Cameras: "Camera",
+  "No camera fitted on any robot": "Không robot nào có camera",
+  "Enlarge camera": "Phóng to camera",
+  Enlarged: "Đã phóng to",
+  "Close camera": "Đóng camera",
+  View: "Chế độ xem",
+  Commander: "Chỉ huy",
+  Operator: "Người vận hành",
+  "Whole map, plans, approvals and alerts. No drive controls.":
+    "Toàn bản đồ, kế hoạch, phê duyệt và cảnh báo. Không có điều khiển lái.",
+  "Your robots, video, drive pad and mission progress.":
+    "Robot của bạn, video, bàn lái và tiến độ nhiệm vụ.",
+  "Mission stage": "Giai đoạn nhiệm vụ",
+  Understand: "Hiểu",
+  Decide: "Quyết định",
+  Command: "Ra lệnh",
+  Execute: "Thực hiện",
+  Feedback: "Phản hồi",
+  "No tasks yet": "Chưa có tác vụ",
+  "Waiting for approval": "Chờ phê duyệt",
+  Sending: "Đang gửi",
+  "Nothing has changed since the last plan":
+    "Chưa có thay đổi từ kế hoạch gần nhất",
+  "Sends again": "Gửi lại",
+  "Type a command in the team chat first": "Hãy nhập lệnh trong chat đội trước",
+  "Re-plan": "Lập lại kế hoạch",
+  Release: "Nhả",
+  "Plans from the AI planner": "Các phương án từ AI",
+  Selected: "Đã chọn",
+  Time: "Thời gian",
+  Risk: "Rủi ro",
+  "Plan A": "Phương án A",
+  "Plan B": "Phương án B",
+  "Plan C": "Phương án C",
+  low: "thấp",
+  medium: "vừa",
+  high: "cao",
+  "Plans changed, ask again": "Phương án đã đổi, hãy hỏi lại",
+  "Approve is off": "Chưa thể phê duyệt",
+  Tasks: "Danh sách nhiệm vụ",
+  State: "Trạng thái",
+  pending: "chờ",
+  sending: "đang gửi",
+  Reject: "Từ chối",
+  "No detections yet": "Chưa có phát hiện",
+  "Show on map": "Hiện trên bản đồ",
+  "Send a robot here": "Gửi robot tới đây",
+  "Pre-start checklist": "Danh sách kiểm tra trước khi chạy",
+  Checklist: "Danh sách kiểm tra",
+  "Link fresh": "Liên kết còn mới",
+  "Positioning valid": "Định vị hợp lệ",
+  "Battery above 25 %": "Pin trên 25 %",
+  "Robot self-checks": "Tự kiểm tra của robot",
+  "Mission uploaded": "Đã tải nhiệm vụ lên",
+  "Control held": "Đang giữ quyền điều khiển",
+  "Control will be acquired": "Sẽ lấy quyền điều khiển",
+  "Area clear of people": "Khu vực không có người",
+  "E-stop at hand": "Nút dừng khẩn cấp trong tầm tay",
+  "No fresh telemetry": "Không có telemetry mới",
+  "No valid position": "Không có vị trí hợp lệ",
+  "Battery unknown": "Chưa rõ pin",
+  "Upload the route first": "Hãy tải tuyến lên trước",
+  "RC link state is stale": "Trạng thái liên kết RC đã cũ",
+  "UAV scout (optional)": "UAV trinh sát (tùy chọn)",
+  "UAV scout": "UAV trinh sát",
+  "No scout": "Không có trinh sát",
+  "Select 2–8 ground robots of the same type. A UAV can join as a scout below.":
+    "Chọn 2–8 robot mặt đất cùng loại. Có thể thêm một UAV làm trinh sát bên dưới.",
+  "Robots too close": "Robot quá gần nhau",
+  "Robot separation": "Khoảng cách robot",
+  "Minimum distance": "Khoảng cách nhỏ nhất",
+  "Robots are closer than the minimum separation.":
+    "Robot gần hơn khoảng cách tối thiểu.",
+  "Robots are close to the minimum separation.":
+    "Robot sắp xuống dưới khoảng cách tối thiểu.",
+  "Camera frame": "Khung hình camera",
+  "camera frame at": "khung hình camera lúc",
+  "2–8 ground robots of one type, plus optional UAV scouts.":
+    "2–8 robot mặt đất cùng loại, kèm UAV trinh sát tùy chọn.",
+  "Swap map and camera": "Đổi bản đồ và camera",
+  "Hand over…": "Bàn giao…",
+  "Hand over": "Bàn giao",
+  "Control handed to": "Đã bàn giao quyền điều khiển cho",
+  "No other operator can take this robot":
+    "Không có người vận hành nào khác có thể nhận robot này",
+  "Reason (optional)": "Lý do (tùy chọn)",
+  "Give your control of this robot to another operator":
+    "Giao quyền điều khiển robot này cho người vận hành khác",
+  "Release your control so another operator can take it.":
+    "Nhả quyền điều khiển để người vận hành khác có thể nhận.",
+  Ethernet: "Ethernet",
+  "LTE tether": "LTE chia sẻ",
+  "Web link lost": "Mất liên kết web",
+  "RC lost": "Mất RC",
+  "Data link lost": "Mất liên kết dữ liệu",
+  "edge holds": "edge giữ nguyên",
+  immediately: "ngay lập tức",
+  after: "sau",
+  "except in": "trừ chế độ",
+  "Each UAV flies over the goal or area centre, one altitude each (30 m, 35 m, ...). It takes no ground slot.":
+    "Mỗi UAV bay trên mục tiêu hoặc tâm vùng ở một độ cao riêng (30 m, 35 m, ...). Không chiếm vị trí mặt đất.",
 };

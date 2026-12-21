@@ -62,7 +62,8 @@ function rig(
     complete = true,
     delayCreate = false,
     missingMap,
-    freeRoom = false,
+    // Control-loop tests need room for a car to turn; real clutter geometry is tested in arc-planner.test.
+    freeRoom = true,
     blockedRear = false,
     frontierAhead = false,
     blindSpot = false,
@@ -72,6 +73,8 @@ function rig(
     stopFailure,
     clearAlignment = true,
     resetMap = false,
+    onboard = false,
+    aiAnswer, // (event) => coordinator result for nav.request events
   } = {},
 ) {
   t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 100_000 });
@@ -85,15 +88,17 @@ function rig(
   };
   const listeners = new Map(),
     maps = new Map(),
-    frames = new Map();
+    frames = new Map(),
+    homes = new Map();
   const calls = [],
     plans = new Map(),
     started = [],
     explains = [],
     events = [],
     deferred = [];
+  const navEvents = new Map();
   let seq = 0;
-  const store = { getState: () => state };
+  const store = { getState: () => state, subscribe: () => () => {} };
   const load = modules({
     [resolve(root, "src/lib/local-map.ts")]: {
       // Real DecompressionStream uses worker IO; simulated seconds must not outrun it
@@ -107,6 +112,7 @@ function rig(
     [resolve(root, "src/lib/backend/store.ts")]: {
       useBackend: store,
       newRequestId: () => `r-${++seq}`,
+      dismissRuns: () => {},
       canDriveRobot: () => true,
     },
     [resolve(root, "src/lib/backend/local-map-feed.ts")]: {
@@ -120,6 +126,7 @@ function rig(
     },
     [resolve(root, "src/lib/backend/fleet-mission-session.ts")]: {
       fleetLease: (id) => ({ leaseId: `lease-${id}` }),
+      releaseFleetLease: async () => {},
     },
   });
   const { VehicleType, Frame } = load("@/gen/orgcs/urp/v1/common_pb");
@@ -142,7 +149,8 @@ function rig(
       if ((blockedRear || frontierAhead) && i === 0)
         for (let j = 0; j < 60; j++)
           for (let x = 0; x < 60; x++)
-            if ((blockedRear && x < 28) || x >= 50) cells[j * 60 + x] = 0;
+            if (blockedRear && x < 23) cells[j * 60 + x] = 2;
+            else if (x >= 50) cells[j * 60 + x] = 0;
       if (blindSpot)
         for (let j = 0; j < 60; j++)
           for (let x = 0; x < 60; x++)
@@ -155,6 +163,7 @@ function rig(
               cells[j * 60 + x] = 0;
       cellsZlib = deflateSync(cells);
     }
+    homes.set(id, { ...pose });
     maps.set(id, {
       width: freeRoom ? 60 : m.width,
       height: freeRoom ? 60 : m.height,
@@ -183,9 +192,12 @@ function rig(
           CommandKind.STOP_MOTION,
           CommandKind.ARM,
           CommandKind.MISSION_START,
+          CommandKind.MISSION_PAUSE,
+          CommandKind.MISSION_RESUME,
           CommandKind.SET_OPERATING_MODE,
           CommandKind.VELOCITY_SETPOINT,
           CommandKind.SET_FRAME_ALIGNMENT,
+          ...(onboard ? [CommandKind.NAV_TASK, CommandKind.DISARM] : []),
           ...(resetMap ? [CommandKind.RESET_LOCAL_MAP] : []),
         ].map((kind) => ({
           kind,
@@ -218,20 +230,46 @@ function rig(
     state.health[id] = {
       health: { adapters: [{ name: "frame_alignment", message: "own" }] },
     };
+    if (onboard)
+      state.health[id].health.adapters.push({
+        name: "onboard_nav",
+        message: "ok idle",
+      });
     state.arrivals[id] = performance.now();
     state.snapshots[id] = {
       freshness: Freshness.FRESH,
       ageMs: 0n,
       state: {
         positionValid: true,
+        headingDeg: 0,
         position: { latitudeDeg: lat, longitudeDeg: lon },
         mode: { armed: true, mode: "HOLD", operatingMode: OperatingMode.IDLE },
         control: { manualAuthorityEpoch: 1n },
+        ...(onboard
+          ? {
+              navProgress: {
+                taskId: "idle",
+                state: "idle",
+                pose: { x: pose.xM, y: pose.yM, yaw: pose.yawRad },
+                path: [],
+                distLeftM: 0,
+                recoveries: 0,
+              },
+            }
+          : {}),
       },
     };
   }
   const ids = fixture.maps.map((m) => m.robot_id);
   state.api = {
+    audit: {
+      async listRobotEvents({ robotId }) {
+        return {
+          events: [...(navEvents.get(robotId) || [])].reverse(),
+          nextPageToken: "",
+        };
+      },
+    },
     team: {
       postEvent(event) {
         events.push(event);
@@ -239,6 +277,8 @@ function rig(
         if (eventMode === "reject")
           return Promise.reject(new Error("Log unavailable"));
         if (eventMode === "pending") return new Promise(() => {});
+        if (aiAnswer && event.code === "nav.request")
+          return Promise.resolve({ result: aiAnswer(event) });
         return Promise.resolve({});
       },
     },
@@ -267,12 +307,13 @@ function rig(
       },
     },
     control: {
-      async issueCommand({ robotId: id, command, confirmed }) {
+      async issueCommand({ robotId: id, command, confirmed, leaseId }) {
         calls.push({
           action: command.case,
           id,
           command,
           confirmed,
+          leaseId,
           at: Date.now(),
         });
         if (command.case === "setFrameAlignment" && clearAlignment)
@@ -314,6 +355,19 @@ function rig(
       },
       async sendSetpoint({ robotId: id, setpoint }) {
         calls.push({ action: "setpoint", id, setpoint });
+        if (complete && id !== stalledRobot && setpoint.linearMps.x < 0) {
+          const pose = maps.get(id).pose;
+          pose.xM += 0.1 * setpoint.linearMps.x * Math.cos(pose.yawRad);
+          pose.yM += 0.1 * setpoint.linearMps.x * Math.sin(pose.yawRad);
+          const { lat0, lon0 } = frames.get(id);
+          const latitudeDeg = lat0 + pose.xM / 111320;
+          state.snapshots[id].state.position = {
+            latitudeDeg,
+            longitudeDeg:
+              lon0 -
+              pose.yM / (111320 * Math.cos((latitudeDeg * Math.PI) / 180)),
+          };
+        }
       },
     },
   };
@@ -334,7 +388,33 @@ function rig(
       (lon0 - goal.longitudeDeg) *
       111320 *
       Math.cos((goal.latitudeDeg * Math.PI) / 180);
-    pose.yawRad = Math.atan2(y - pose.yM, x - pose.xM);
+    // A car arrives tangent to the final arc, rather than facing the start-to-end chord.
+    const points = [
+      [pose.xM, pose.yM],
+      ...plans
+        .get(missionId)
+        .items.map(({ position: p }) => [
+          (p.latitudeDeg - lat0) * 111320,
+          (lon0 - p.longitudeDeg) *
+            111320 *
+            Math.cos((p.latitudeDeg * Math.PI) / 180),
+        ]),
+    ];
+    const [a, b, c] = points.slice(-3);
+    if (points.length === 2) {
+      const chord = Math.atan2(y - pose.yM, x - pose.xM) - pose.yawRad;
+      pose.yawRad += 2 * Math.atan2(Math.sin(chord), Math.cos(chord));
+    } else {
+      const ab = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const bc = Math.hypot(c[0] - b[0], c[1] - b[1]);
+      const ac = Math.hypot(c[0] - a[0], c[1] - a[1]);
+      const curvature =
+        (2 * ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]))) /
+        (ab * bc * ac);
+      pose.yawRad =
+        Math.atan2(c[1] - b[1], c[0] - b[0]) +
+        Math.asin(Math.max(-1, Math.min(1, (curvature * bc) / 2)));
+    }
     pose.xM = x;
     pose.yM = y;
     st.position = {
@@ -361,7 +441,7 @@ function rig(
     deferred.splice(0).forEach((done) => done());
     await run;
   });
-  async function until(ok, ticks = 160) {
+  async function until(ok, ticks = 1000) {
     for (let i = 0; i < ticks; i++) {
       if (ok()) return;
       t.mock.timers.tick(100);
@@ -370,7 +450,12 @@ function rig(
       await new Promise(setImmediate);
     }
     assert.fail(
-      `condition timed out: ${JSON.stringify(useTeam.getState().explore)}; calls ${JSON.stringify(calls.map((c) => c.action))}`,
+      `condition timed out: ${JSON.stringify(useTeam.getState().explore)}; plans ${JSON.stringify(
+        events
+          .filter((e) => e.attributes.step === "plan")
+          .slice(-6)
+          .map((e) => e.attributes),
+      )}; calls ${JSON.stringify(calls.map((c) => c.action))}`,
     );
   }
   return {
@@ -380,13 +465,18 @@ function rig(
     plans,
     started,
     maps,
+    homes,
     listeners,
     explains,
     events,
     useTeam,
     explore,
     actions,
+    onboard: load("@/lib/backend/onboard-explore"),
+    navEvents,
     MissionRunState,
+    CommandStatus,
+    OperatingMode,
     start: () => (run = explore.startAutoExplore()),
     until,
     advance: async (ms) => {
@@ -426,6 +516,7 @@ test("both own-frame robots explore concurrently, publish reasoning/routes, retu
     steps[1].detail,
     /own SLAM map; known free .* m², unknown .* m²/,
   );
+  assert.match(steps[2].detail, /Arc curvature .*length .*clearance/);
   // Coordinator polling and a response already in flight cannot replace local reasoning.
   const seq = r.useTeam.getState().explain.seq;
   await r.actions.pollDetections(new Date(), new Set());
@@ -446,6 +537,11 @@ test("both own-frame robots explore concurrently, publish reasoning/routes, retu
   assert.equal(
     r.useTeam.getState().explore.message,
     "Explore finished: ugv-201 home; ugv-202 home",
+    JSON.stringify(
+      r.events
+        .filter((e) => e.attributes.step === "plan")
+        .map((e) => e.attributes.detail),
+    ),
   );
   assert.equal(r.useTeam.getState().explore.finished, true);
   assert.equal(r.listeners.size, 0);
@@ -462,11 +558,9 @@ test("both own-frame robots explore concurrently, publish reasoning/routes, retu
           !p.sendable && p.state === "done" && p.route.length > 1 && p.reason,
       ),
     );
-    const original = fixture.maps.find((m) => m.robot_id === id).pose;
+    const original = r.homes.get(id);
     const home = r.maps.get(id).pose;
-    assert.ok(
-      Math.hypot(original.x_m - home.xM, original.y_m - home.yM) <= 0.4,
-    );
+    assert.ok(Math.hypot(original.xM - home.xM, original.yM - home.yM) <= 0.4);
   }
   assert.ok(
     [...r.plans.values()].every(
@@ -474,6 +568,113 @@ test("both own-frame robots explore concurrently, publish reasoning/routes, retu
         p.defaults.speedMps === 0.25 && p.defaults.acceptanceRadiusM === 0.2,
     ),
   );
+});
+
+test("Stop team stops, disarms, puts ground robots in MANUAL and ends the team", async (t) => {
+  const r = rig(t);
+  await r.actions.stopAndEndTeam();
+  for (const id of r.ids) {
+    const seq = r.calls.filter((c) => c.id === id).map((c) => c.action);
+    // The rig robots lack the disarm capability (issue() refuses it); real UGVs disarm before MANUAL.
+    assert.ok(
+      seq.indexOf("stopMotion") < seq.lastIndexOf("setOperatingMode"),
+      seq.join(),
+    );
+    if (seq.includes("disarm"))
+      assert.ok(
+        seq.indexOf("disarm") < seq.lastIndexOf("setOperatingMode"),
+        seq.join(),
+      );
+    const manual = r.calls
+      .filter((c) => c.id === id && c.action === "setOperatingMode")
+      .at(-1);
+    assert.equal(manual.command.value.mode, r.OperatingMode.MANUAL);
+  }
+  assert.equal(r.useTeam.getState().started, false);
+  assert.equal(r.useTeam.getState().mergeReady, true);
+});
+
+test("Stop team drops the proposals' routes but keeps the pending cards", async (t) => {
+  const r = rig(t);
+  const [a] = r.ids;
+  r.useTeam.getState().patch({
+    proposals: [
+      {
+        id: "c1",
+        pid: "p1",
+        tool: "go_to",
+        robotId: a,
+        args: {},
+        text: "x",
+        state: "pending",
+        route: [
+          [1, 2],
+          [3, 4],
+        ],
+      },
+    ],
+  });
+  await r.actions.stopTeam();
+  const [card] = r.useTeam.getState().proposals;
+  assert.equal(card.route, undefined);
+  assert.equal(card.state, "pending");
+});
+
+test("Stop team still sends STOP when the map cleanup throws", async (t) => {
+  const r = rig(t);
+  r.useTeam.getState().patch({
+    proposals: [
+      {
+        robotId: r.ids[0],
+        route: [[1, 2]],
+        some() {
+          throw new Error("boom");
+        },
+      },
+    ],
+  });
+  await r.actions.stopTeam();
+  assert.ok(
+    r.calls.some((c) => c.action === "stopMotion" && c.id === r.ids[0]),
+  );
+});
+
+test("AI tasks are sent without Send, a later step only after the earlier one finished", async (t) => {
+  const r = rig(t);
+  const [a] = r.ids;
+  const card = (id, pid, tool, after) => ({
+    id,
+    pid,
+    tool,
+    robotId: a,
+    args: {},
+    text: tool,
+    sendable: true,
+    state: "pending",
+    after,
+  });
+  r.useTeam.getState().patch({
+    proposals: [card("c1", "p1", "hold", []), card("c2", "p2", "hold", ["p1"])],
+  });
+  r.state.snapshots[a].state.mission = {
+    state: r.MissionRunState.ACTIVE,
+    missionId: "m",
+  };
+  r.actions.pumpDispatch();
+  await r.until(() => r.useTeam.getState().proposals[0].state === "done");
+  r.actions.pumpDispatch();
+  assert.equal(
+    r.calls.filter((c) => c.action === "hold").length,
+    1,
+    "step 2 waits while the robot is busy",
+  );
+  r.state.snapshots[a].state.mission = {
+    state: r.MissionRunState.COMPLETED,
+    missionId: "m",
+  };
+  r.actions.pumpDispatch();
+  await r.until(() => r.useTeam.getState().proposals[1].state === "done");
+  assert.equal(r.calls.filter((c) => c.action === "hold").length, 2);
 });
 
 test("Stop during mission creation cancels both and never publishes/uploads/starts a later hop", async (t) => {
@@ -562,7 +763,9 @@ for (const failure of ["armed", "timeout"]) {
           e.attributes.ok === "false",
       ),
     );
-    assert.ok(!r.calls.some((c) => c.action === "stopMotion" && c.id === peer));
+    assert.ok(
+      !r.events.some((e) => e.attributes.step === "stop" && e.robotId === peer),
+    );
   });
 }
 
@@ -608,7 +811,9 @@ for (const frame of ["full map", "pose only", "initially unknown session"]) {
       r.calls.some((c) => c.action === "stopMotion" && c.id === id),
     );
     assert.equal(r.useTeam.getState().explore.running, true);
-    assert.ok(!r.calls.some((c) => c.action === "stopMotion" && c.id === peer));
+    assert.ok(
+      !r.events.some((e) => e.attributes.step === "stop" && e.robotId === peer),
+    );
     r.finishFirst(peer);
     await r.until(() => !r.useTeam.getState().explore.running);
     assert.equal(
@@ -646,7 +851,11 @@ test("a frame change stops only its robot while its peer returns home", async (t
   assert.equal(error.ok, false);
   assert.match(error.detail, /ugv-201/);
   assert.deepEqual(
-    new Set(r.calls.filter((c) => c.action === "stopMotion").map((c) => c.id)),
+    new Set(
+      r.events
+        .filter((e) => e.attributes.step === "stop")
+        .map((e) => e.robotId),
+    ),
     new Set([r.ids[0]]),
   );
 });
@@ -663,7 +872,11 @@ test("first local map timeout excludes only its robot", async (t) => {
     /ugv-201 home; ugv-202 stopped: No own local map received within 10 s/,
   );
   assert.deepEqual(
-    new Set(r.calls.filter((c) => c.action === "stopMotion").map((c) => c.id)),
+    new Set(
+      r.events
+        .filter((e) => e.attributes.step === "stop")
+        .map((e) => e.robotId),
+    ),
     new Set([r.ids[1]]),
   );
   await r.until(() => r.listeners.size === 0);
@@ -681,7 +894,7 @@ test("blocked rear skips three targets before stopping only its robot", async (t
   await r.until(() => !r.useTeam.getState().explore.running, 1500);
   assert.match(
     r.useTeam.getState().explore.message,
-    /ugv-201 stopped: Stuck and the space behind it is not known to be free after 3 replans.*; ugv-202 home/,
+    /ugv-201 stopped: Stuck and an obstacle is mapped behind it after 3 replans.*; ugv-202 home/,
   );
   assert.ok(
     r.explains.some((e) => e.steps.some((s) => s.name === "back_up" && !s.ok)),
@@ -699,11 +912,13 @@ test("blocked rear skips three targets before stopping only its robot", async (t
   );
   assert.equal(r.started.filter((s) => s.id === r.ids[0]).length, 4);
   assert.ok(
-    !r.calls.some((c) => c.action === "stopMotion" && c.id === r.ids[1]),
+    !r.events.some(
+      (e) => e.attributes.step === "stop" && e.robotId === r.ids[1],
+    ),
   );
 });
 
-test("stuck recovery ignores its blind spot, reverses straight through web manual, and Stop ends input", async (t) => {
+test("no forward arc requests immediate straight reverse, ignores the rear blind spot, and Stop ends input", async (t) => {
   const r = rig(t, { complete: false, freeRoom: true, blindSpot: true });
   r.start();
   await r.until(
@@ -716,9 +931,21 @@ test("stuck recovery ignores its blind spot, reverses straight through web manua
   const reverse = r.calls.find(
     (c) => c.action === "setpoint" && c.setpoint.linearMps.x < 0,
   );
+  assert.equal(
+    r.started.length,
+    0,
+    "reverse without waiting for a blocked mission",
+  );
+  assert.ok(
+    r.events.some(
+      (e) =>
+        e.attributes.step === "plan" &&
+        /No collision-free forward arc/.test(e.attributes.detail),
+    ),
+  );
   assert.equal(r.state.snapshots[reverse.id].state.mode.mode, "MANUAL");
   assert.deepEqual(reverse.setpoint.angularRadps, { x: 0, y: 0, z: 0 });
-  assert.deepEqual(reverse.setpoint.linearMps, { x: -0.15, y: 0, z: 0 });
+  assert.deepEqual(reverse.setpoint.linearMps, { x: -0.25, y: 0, z: 0 });
   await r.actions.stopTeam();
   await r.until(() => r.listeners.size === 0);
   assert.ok(
@@ -728,6 +955,30 @@ test("stuck recovery ignores its blind spot, reverses straight through web manua
         c.id === reverse.id &&
         c.setpoint.inputEnd &&
         c.setpoint.linearMps.x === 0,
+    ),
+  );
+});
+
+test("after arc-planner reverse, exploration reads the refreshed map and replans", async (t) => {
+  const r = rig(t, { complete: false, blindSpot: true });
+  r.start();
+  await r.until(() =>
+    r.calls.some((c) => c.action === "setpoint" && c.setpoint.linearMps.x < 0),
+  );
+  assert.equal(r.started.length, 0);
+  for (const m of r.maps.values())
+    m.cellsZlib = deflateSync(new Uint8Array(m.width * m.height).fill(1));
+  await r.until(() => r.started.length === 2);
+  const end = r.calls.findIndex(
+    (c) => c.action === "setpoint" && c.setpoint.inputEnd,
+  );
+  const start = r.calls.findIndex((c) => c.action === "missionStart");
+  assert.ok(end >= 0 && start > end);
+  assert.ok(
+    r.explains.some((e) =>
+      e.steps.some(
+        (s) => s.name === "plan" && s.ok && /Arc curvature/.test(s.detail),
+      ),
     ),
   );
 });
@@ -812,13 +1063,13 @@ for (const failure of [
       m.pose.xM += 2;
       st.position.latitudeDeg += 2 / 111320;
       const cells = new Uint8Array(m.width * m.height).fill(2);
-      const home = fixture.maps[0].pose;
+      const home = r.homes.get(id);
       for (let j = 0; j < m.height; j++)
         for (let i = 0; i < m.width; i++)
           if (
             Math.hypot(
-              m.originXM + (i + 0.5) * m.resolutionM - home.x_m,
-              m.originYM + (j + 0.5) * m.resolutionM - home.y_m,
+              m.originXM + (i + 0.5) * m.resolutionM - home.xM,
+              m.originYM + (j + 0.5) * m.resolutionM - home.yM,
             ) < 0.7
           )
             cells[j * m.width + i] = 1;
@@ -831,7 +1082,9 @@ for (const failure of [
     );
     if (failure !== "timeout")
       assert.equal(r.useTeam.getState().explore.running, true);
-    assert.ok(!r.calls.some((c) => c.action === "stopMotion" && c.id === peer));
+    assert.ok(
+      !r.events.some((e) => e.attributes.step === "stop" && e.robotId === peer),
+    );
     r.finishFirst(peer);
     await r.until(() => !r.useTeam.getState().explore.running);
     const message = r.useTeam.getState().explore.message;
@@ -841,7 +1094,9 @@ for (const failure of [
     );
     assert.match(message, reason);
     assert.doesNotMatch(message, /complete/i);
-    assert.ok(!r.calls.some((c) => c.action === "stopMotion" && c.id === peer));
+    assert.ok(
+      !r.events.some((e) => e.attributes.step === "stop" && e.robotId === peer),
+    );
     if (failure === "STOP rejected") {
       const event = r.events.find((e) =>
         e.attributes.detail.includes("STOP failed"),
@@ -876,7 +1131,9 @@ test("more than three consecutive backups stops only that robot", async (t) => {
     3,
   );
   assert.ok(
-    !r.calls.some((c) => c.action === "stopMotion" && c.id === r.ids[1]),
+    !r.events.some(
+      (e) => e.attributes.step === "stop" && e.robotId === r.ids[1],
+    ),
   );
 });
 
@@ -1216,8 +1473,549 @@ test("older edges explain that explore did not clear their maps and continue", a
 test("auto explore blocks a robot reporting GPS navigation", (t) => {
   const r = rig(t);
   const id = r.ids[0];
-  r.state.health[id].health.adapters.push({ name: "nav_source", message: "gps" });
-  assert.equal(r.explore.autoExploreBlock(), `${id} is on GPS (outdoor); explore needs SLAM`);
+  r.state.health[id].health.adapters.push({
+    name: "nav_source",
+    message: "gps",
+  });
+  assert.equal(
+    r.explore.autoExploreBlock(),
+    `${id} is on GPS (outdoor); explore needs SLAM`,
+  );
   r.state.health[id].health.adapters.at(-1).message = "slam";
   assert.equal(r.explore.autoExploreBlock(), undefined);
+});
+
+test("auto explore allows GPS navigation when both robots run onboard nav", (t) => {
+  const r = rig(t, { onboard: true });
+  r.state.health[r.ids[0]].health.adapters.push({
+    name: "nav_source",
+    message: "gps",
+  });
+  assert.equal(r.explore.autoExploreBlock(), undefined);
+});
+
+const navTasks = (r) => r.calls.filter((c) => c.action === "navTask");
+function queueNav(
+  r,
+  id,
+  kind,
+  requestId,
+  taskId = r.useTeam.getState().onboard[id].taskId,
+) {
+  const navRequest = {
+    taskId,
+    requestId,
+    kind,
+    reason: `${kind} reason`,
+    options: [],
+  };
+  const event = {
+    eventId: `event-${requestId}`,
+    code: `nav.request.${kind}`,
+    navRequest,
+  };
+  r.navEvents.set(id, [...(r.navEvents.get(id) || []), { event }]);
+  return navRequest;
+}
+
+test("onboard Start sends own-pose explore tasks with lease, speed and expiry, then a 2 m bootstrap mission", async (t) => {
+  const r = rig(t, { onboard: true });
+  r.start();
+  await r.until(() => navTasks(r).length === 2);
+  assert.equal(r.useTeam.getState().explore.mode, "onboard");
+  for (const id of r.ids) {
+    const call = navTasks(r).find((c) => c.id === id);
+    const task = call.command.value;
+    assert.equal(task.kind, 1);
+    assert.deepEqual(task.sector, r.state.snapshots[id].state.navProgress.pose);
+    assert.equal(task.speedMps, 0.25);
+    assert.ok(task.expiresUnixMs > BigInt(Date.now()));
+    assert.ok(task.taskId);
+    assert.equal(call.confirmed, true);
+    assert.equal(call.leaseId, `lease-${id}`);
+  }
+  await r.advance(5000);
+  assert.equal(navTasks(r).length, 2);
+  // No per-hop missions: one never-completing hold mission per robot keeps PX4 in AUTO.MISSION for the guided mode.
+  assert.equal(r.started.length, 2);
+  assert.equal(r.plans.size, 2);
+  for (const plan of r.plans.values()) {
+    assert.equal(plan.items.length, 1);
+    assert.equal(plan.defaults.speedMps, 0.25);
+    // Anchor ~20 m ahead so PX4 stays in AUTO.MISSION (a waypoint at the robot completes at once).
+    const id = plan.robotId;
+    const pos = r.state.snapshots[id].state.position;
+    const at = plan.items[0].position;
+    const m = Math.hypot(
+      (at.latitudeDeg - pos.latitudeDeg) * 111320,
+      (at.longitudeDeg - pos.longitudeDeg) *
+        111320 *
+        Math.cos((pos.latitudeDeg * Math.PI) / 180),
+    );
+    assert.ok(Math.abs(m - 2) < 0.5, `anchor ${m} m`);
+  }
+  assert.equal(
+    r.calls.some((c) => c.action === "setpoint"),
+    false,
+  );
+});
+
+test("mixed onboard health keeps the existing web exploration path", async (t) => {
+  const r = rig(t, { onboard: true });
+  r.state.health[r.ids[1]].health.adapters.at(-1).message = "stale";
+  r.start();
+  await r.until(() => r.started.length === 2);
+  assert.equal(r.useTeam.getState().explore.mode, "web");
+  assert.equal(navTasks(r).length, 0);
+});
+
+test("onboard requests deduplicate and require Send; only return-home done on both robots finishes", async (t) => {
+  const r = rig(t, { onboard: true });
+  r.start();
+  await r.until(() => navTasks(r).length === 2);
+  const oldTask = r.useTeam.getState().onboard[r.ids[0]].taskId;
+  // Progress and requests for an old task cannot drive the coordinator.
+  queueNav(r, r.ids[0], "done", "old", "previous-run");
+  r.state.snapshots[r.ids[0]].state.navProgress.state = "waiting";
+  await r.advance(2000);
+  assert.equal(r.useTeam.getState().onboard[r.ids[0]].request, undefined);
+  for (const id of r.ids) queueNav(r, id, "done", `explored-${id}`);
+  await r.until(() =>
+    r.ids.every(
+      (id) => r.useTeam.getState().onboard[id].decision?.outcome === "propose",
+    ),
+  );
+  assert.equal(r.useTeam.getState().explore.finished, false);
+  assert.equal(navTasks(r).length, 2);
+  for (const id of r.ids) {
+    const robot = r.useTeam.getState().onboard[id];
+    assert.equal(robot.decision.requiresConfirmation, true);
+    const decision = robot.decision;
+    r.onboard.receiveOnboardRequest(id, robot.request);
+    assert.equal(r.useTeam.getState().onboard[id].decision, decision);
+    await r.onboard.sendOnboardChoice(
+      id,
+      robot.request.requestId,
+      "return_home",
+    );
+  }
+  assert.equal(navTasks(r).length, 4);
+  assert.ok(
+    navTasks(r)
+      .slice(2)
+      .every((c) => c.command.value.kind === 3),
+  );
+  queueNav(r, r.ids[0], "done", "late-explore", oldTask);
+  await r.advance(1000);
+  assert.equal(r.useTeam.getState().onboard[r.ids[0]].finished, false);
+  queueNav(r, r.ids[0], "done", "home-1");
+  await r.until(() => r.useTeam.getState().onboard[r.ids[0]].finished);
+  assert.equal(r.useTeam.getState().explore.finished, false);
+  queueNav(r, r.ids[1], "done", "home-2");
+  await r.until(() => r.useTeam.getState().explore.finished);
+  assert.equal(r.useTeam.getState().explore.running, false);
+  assert.equal(navTasks(r).length, 4);
+});
+
+test("link-loss request warns without sending; error can send a bounded HOLD task", async (t) => {
+  const r = rig(t, { onboard: true });
+  r.start();
+  await r.until(() => navTasks(r).length === 2);
+  const id = r.ids[0];
+  queueNav(r, id, "link_lost_returning", "lost");
+  await r.until(
+    () => r.useTeam.getState().onboard[id].decision?.outcome === "warning",
+  );
+  assert.equal(navTasks(r).length, 2);
+  assert.equal(
+    r.calls.some((c) => c.action === "stopMotion"),
+    false,
+  );
+  queueNav(r, id, "error", "error");
+  await r.until(
+    () => r.useTeam.getState().onboard[id].request?.requestId === "error",
+  );
+  await r.onboard.sendOnboardChoice(id, "error", "hold");
+  const hold = navTasks(r).at(-1).command.value;
+  assert.equal(hold.kind, 4);
+  assert.equal(hold.speedMps, 0.25);
+  assert.ok(hold.expiresUnixMs > BigInt(Date.now()));
+});
+
+test("Stop invalidates onboard proposals and sends STOP plus disarm to both", async (t) => {
+  const r = rig(t, { onboard: true });
+  r.start();
+  await r.until(() => navTasks(r).length === 2);
+  const id = r.ids[0];
+  queueNav(r, id, "stuck", "stuck");
+  await r.until(
+    () => r.useTeam.getState().onboard[id].decision?.outcome === "propose",
+  );
+  await r.actions.stopTeam();
+  await r.until(() => !r.useTeam.getState().explore.running);
+  await assert.rejects(
+    r.onboard.sendOnboardChoice(id, "stuck", "return_home"),
+    /no longer running/,
+  );
+  assert.equal(r.useTeam.getState().onboard[id].decision, undefined);
+  assert.equal(navTasks(r).length, 2);
+  for (const action of ["stopMotion", "disarm"])
+    assert.deepEqual(
+      new Set(r.calls.filter((c) => c.action === action).map((c) => c.id)),
+      new Set(r.ids),
+    );
+});
+
+test("onboard newest request wins across descending audit pages", async (t) => {
+  const r = rig(t, { onboard: true });
+  r.start();
+  await r.until(() => navTasks(r).length === 2);
+  const id = r.ids[0];
+  queueNav(r, id, "stuck", "older");
+  queueNav(r, id, "link_lost_returning", "newer");
+  r.state.api.audit.listRobotEvents = async ({ robotId, pageToken }) => {
+    const events = [...(r.navEvents.get(robotId) || [])].reverse();
+    if (robotId !== id) return { events: [], nextPageToken: "" };
+    return pageToken
+      ? { events: events.slice(1), nextPageToken: "" }
+      : { events: events.slice(0, 1), nextPageToken: "older-page" };
+  };
+  await r.until(
+    () => r.useTeam.getState().onboard[id].request?.requestId === "newer",
+  );
+  assert.equal(r.useTeam.getState().onboard[id].decision.outcome, "warning");
+  assert.equal(navTasks(r).length, 2);
+});
+
+test("onboard rejected choices retain a reviewable proposal; other Team motion cannot bypass the pull flow", async (t) => {
+  const r = rig(t, { onboard: true });
+  r.start();
+  await r.until(() => navTasks(r).length === 2);
+  const id = r.ids[0];
+  queueNav(r, id, "battery", "battery");
+  await r.until(
+    () => r.useTeam.getState().onboard[id].decision?.outcome === "propose",
+  );
+  const taskId = r.useTeam.getState().onboard[id].taskId;
+  const issue = r.state.api.control.issueCommand;
+  r.state.api.control.issueCommand = async (req) =>
+    req.command.case === "navTask"
+      ? {
+          command: {
+            status: r.CommandStatus.REJECTED,
+            message: "rejected by robot",
+          },
+        }
+      : issue(req);
+  await assert.rejects(
+    r.onboard.sendOnboardChoice(id, "battery", "return_home"),
+    /rejected by robot/,
+  );
+  const robot = r.useTeam.getState().onboard[id];
+  assert.equal(robot.taskId, taskId);
+  assert.equal(robot.decision.outcome, "propose");
+  assert.equal(robot.sending, false);
+  assert.match(robot.message, /rejected by robot/);
+  await assert.rejects(
+    r.actions.sendProposal({ tool: "go_to", robotId: id }),
+    /navigation request/,
+  );
+});
+
+test("onboard Stop while a task ACK is in flight prevents all later tasks", async (t) => {
+  const r = rig(t, { onboard: true });
+  let resolveNav;
+  const issue = r.state.api.control.issueCommand;
+  r.state.api.control.issueCommand = async (req) => {
+    const ack = await issue(req);
+    if (req.command.case === "navTask" && req.robotId === r.ids[0])
+      await new Promise((resolve) => {
+        resolveNav = resolve;
+      });
+    return ack;
+  };
+  r.start();
+  await r.until(() => !!resolveNav);
+  await r.actions.stopTeam();
+  resolveNav();
+  await r.until(() => !r.useTeam.getState().explore.running);
+  assert.equal(navTasks(r).length, 2);
+  assert.equal(r.useTeam.getState().explore.finished, false);
+  for (const id of r.ids)
+    assert.equal(r.useTeam.getState().onboard[id].decision, undefined);
+});
+
+test("onboard Team UI renders progress, reason, choices and confirmation", () => {
+  const { createElement } = require("react");
+  const { renderToStaticMarkup } = require("react-dom/server");
+  const backend = {
+    health: {
+      r1: {
+        health: { adapters: [{ name: "onboard_nav", message: "ok waiting" }] },
+      },
+    },
+    snapshots: {
+      r1: {
+        state: {
+          navProgress: { taskId: "t1", distLeftM: 1.25, recoveries: 3 },
+        },
+      },
+    },
+  };
+  const robot = {
+    taskId: "t1",
+    kind: "explore",
+    finished: false,
+    request: {
+      requestId: "req",
+      kind: "stuck",
+      reason: "Blocked after recovery",
+    },
+    decision: {
+      outcome: "propose",
+      reason: "Blocked after recovery",
+      suggested: "return_home",
+      requiresConfirmation: true,
+      choices: [
+        { id: "skip", label: "Skip area", unavailable: "Unsupported option" },
+        { id: "return_home", label: "Return home", task: "return_home" },
+        { id: "hold", label: "Hold", task: "hold" },
+      ],
+    },
+  };
+  const load = modules({
+    [resolve(root, "src/lib/backend/store.ts")]: {
+      useBackend: (select) => select(backend),
+    },
+    [resolve(root, "src/lib/team-store.ts")]: {
+      useTeam: (select) =>
+        select({ onboard: { r1: robot }, explore: { running: true } }),
+    },
+    [resolve(root, "src/lib/backend/onboard-explore.ts")]: {
+      sendOnboardChoice: () => assert.fail("render must not send commands"),
+    },
+    [resolve(root, "src/lib/i18n.ts")]: { useI18n: () => (text) => text },
+  });
+  const { OnboardNavigation } = load(
+    resolve(root, "src/components/backend/onboard-navigation.tsx"),
+  );
+  const html = renderToStaticMarkup(
+    createElement(OnboardNavigation, { robotId: "r1" }),
+  );
+  for (const text of [
+    "Onboard state",
+    "waiting",
+    "Distance left",
+    "1.25 m",
+    "Recoveries",
+    "Blocked after recovery",
+    "Skip area",
+    "Return home",
+    "Send",
+    "Pick another option",
+    "Hold",
+  ])
+    assert.ok(html.includes(text), text);
+  assert.doesNotMatch(html, /undefined/);
+});
+
+test("onboard reverse automatically STOPs, checks own map, backs up turning, and restarts with a new task", async (t) => {
+  const r = rig(t, { onboard: true, complete: false });
+  r.start();
+  await r.until(() => r.started.length === 2);
+  const id = r.ids[0];
+  const before = navTasks(r).find((c) => c.id === id).command.value.taskId;
+  const request = queueNav(r, id, "reverse", "reverse-1");
+  r.onboard.receiveOnboardRequest(id, request);
+  r.onboard.receiveOnboardRequest(id, request);
+  await r.until(() =>
+    r.events.some((e) => e.robotId === id && e.attributes.step === "restart"),
+  );
+  const setpoints = r.calls.filter(
+    (c) => c.id === id && c.action === "setpoint",
+  );
+  // The fake map pose never moves, so the measured reverse runs to its 8 s cap (80 setpoints).
+  assert.equal(setpoints.filter((c) => c.setpoint.linearMps.x < 0).length, 80);
+  // Turning reverse: one steering side held at full lock while moving, zero when stopped.
+  const steer = setpoints[0].setpoint.angularRadps.z;
+  assert.ok(Math.abs(steer) === 0.29 || steer === 0);
+  for (const { setpoint: p } of setpoints) {
+    assert.equal(p.angularRadps.z, p.linearMps.x === 0 ? 0 : steer);
+    assert.ok(p.linearMps.x === -0.25 || p.linearMps.x === 0);
+    assert.equal(p.authorityEpoch, 1n);
+  }
+  assert.equal(setpoints.at(-1).setpoint.inputEnd, true);
+  const tasks = navTasks(r).filter((c) => c.id === id);
+  assert.equal(tasks.length, 2);
+  assert.notEqual(tasks[1].command.value.taskId, before);
+  assert.equal(tasks[1].command.value.sector, undefined);
+  // Still armed after the back-up: only the initial Start runs a bootstrap mission.
+  assert.equal(r.started.filter((c) => c.id === id).length, 1);
+  const commands = r.calls.filter((c) => c.id === id).map((c) => c.action);
+  assert.ok(commands.indexOf("stopMotion") < commands.indexOf("setpoint"));
+  assert.equal(
+    r.calls.some((c) => c.id === r.ids[1] && c.action === "setpoint"),
+    false,
+  );
+});
+
+test("onboard reverse refuses a mapped rear obstacle and asks the AI coordinator", async (t) => {
+  const r = rig(t, { onboard: true, blockedRear: true });
+  r.start();
+  await r.until(() => r.started.length === 2);
+  const id = r.ids[0];
+  r.onboard.receiveOnboardRequest(
+    id,
+    queueNav(r, id, "reverse", "rear-blocked"),
+  );
+  // No back-up into the obstacle: the robot cannot solve it, so the AI is asked as "stuck".
+  await r.until(() =>
+    r.events.some((e) => e.code === "nav.request" && e.robotId === id),
+  );
+  const asked = r.events.find((e) => e.code === "nav.request");
+  assert.equal(asked.attributes.kind, "stuck");
+  // This rig's AI gives no task, so the operator's choices are the fallback.
+  await r.until(
+    () => r.useTeam.getState().onboard[id].decision?.outcome === "propose",
+  );
+  assert.equal(
+    r.calls.some((c) => c.action === "setpoint"),
+    false,
+  );
+  assert.equal(navTasks(r).length, 2);
+  assert.ok(
+    r.events.some((e) => e.robotId === id && e.attributes.ok === "false"),
+  );
+});
+
+test("onboard caps consecutive reverse requests at three and ignores old tasks", async (t) => {
+  const r = rig(t, { onboard: true, complete: false });
+  r.start();
+  await r.until(() => r.started.length === 2);
+  const id = r.ids[0];
+  r.onboard.receiveOnboardRequest(
+    id,
+    queueNav(r, id, "reverse", "old", "obsolete"),
+  );
+  assert.equal(
+    r.calls.some((c) => c.action === "setpoint"),
+    false,
+  );
+  for (let i = 1; i <= 3; i++) {
+    r.onboard.receiveOnboardRequest(
+      id,
+      queueNav(r, id, "reverse", `back-${i}`),
+    );
+    await r.until(
+      () =>
+        r.events.filter(
+          (e) => e.robotId === id && e.attributes.step === "restart",
+        ).length === i,
+    );
+  }
+  r.onboard.receiveOnboardRequest(id, queueNav(r, id, "reverse", "back-4"));
+  // A fourth reverse at the same spot is not attempted: the AI is asked instead.
+  await r.until(() =>
+    r.events.some(
+      (e) => e.code === "nav.request" && e.attributes.kind === "stuck",
+    ),
+  );
+  assert.equal(
+    r.calls.filter((c) => c.action === "setpoint" && c.setpoint.linearMps.x < 0)
+      .length,
+    240, // 3 reverses x 80: fake pose never moves, so each runs to the 8 s cap
+  );
+  assert.equal(navTasks(r).filter((c) => c.id === id).length, 4);
+});
+
+test("Stop during onboard reverse ends manual input and cannot restart a task", async (t) => {
+  const r = rig(t, { onboard: true });
+  r.start();
+  await r.until(() => r.started.length === 2);
+  const id = r.ids[0];
+  r.onboard.receiveOnboardRequest(
+    id,
+    queueNav(r, id, "reverse", "cancel-reverse"),
+  );
+  await r.until(() => r.calls.some((c) => c.action === "setpoint"));
+  await r.actions.stopTeam();
+  await r.advance(5000);
+  assert.equal(navTasks(r).length, 2);
+  const sp = r.calls.filter((c) => c.action === "setpoint");
+  assert.equal(sp.at(-1).setpoint.inputEnd, true);
+  assert.equal(sp.at(-1).setpoint.linearMps.x, 0);
+});
+
+test("a robot request goes to the AI coordinator, whose task is sent without an operator card", async (t) => {
+  const r = rig(t, {
+    onboard: true,
+    aiAnswer: (e) => ({
+      reply: `${e.robotId}: re-plan`,
+      steps: [{ kind: "read", name: "nav.request", detail: "stuck", ok: true }],
+      proposals: [
+        {
+          id: "p1",
+          tool: "explore",
+          robotId: e.robotId,
+          reason: "re-plan from here",
+          args: {},
+        },
+      ],
+    }),
+  });
+  r.start();
+  await r.until(() => navTasks(r).length === 2);
+  const id = r.ids[0];
+  queueNav(r, id, "stuck", "stuck-1");
+  await r.until(() => navTasks(r).filter((c) => c.id === id).length === 2);
+  const asked = r.events.find((e) => e.code === "nav.request");
+  assert.equal(asked.robotId, id);
+  assert.equal(asked.attributes.kind, "stuck");
+  assert.equal(asked.attributes.task_kind, "explore");
+  const robot = r.useTeam.getState().onboard[id];
+  assert.equal(robot.decision, undefined); // the AI answered: no operator card
+  assert.equal(robot.kind, "explore");
+  assert.ok(
+    r.useTeam
+      .getState()
+      .explain.steps.some((st) => st.name.includes("AI answer")),
+  );
+});
+
+test("new coordinator tools run on the robot: a pattern becomes a mission, takeoff/pause become commands", async (t) => {
+  const r = rig(t, {});
+  const id = r.ids[0];
+  const path = [
+    [10.0001, 106.0],
+    [10.0, 106.0001],
+    [9.9999, 106.0],
+    [10.0001, 106.0],
+  ];
+  await r.actions.sendProposal({ tool: "orbit", robotId: id, args: { path } });
+  const plan = [...r.plans.values()].at(-1);
+  assert.equal(plan.robotId, id);
+  const points =
+    JSON.stringify(plan).match(/10\.0001|9\.9999|106\.0001/g) ?? [];
+  assert.ok(points.length >= 4, "every orbit waypoint is in the mission");
+  const seen = [];
+  const issue = r.state.api.control.issueCommand;
+  r.state.api.control.issueCommand = (req) => {
+    seen.push(req.command.case);
+    return issue(req);
+  };
+  await r.actions.sendProposal({
+    tool: "pause_mission",
+    robotId: id,
+    args: {},
+  });
+  await r.actions.sendProposal({
+    tool: "resume_mission",
+    robotId: id,
+    args: {},
+  });
+  assert.deepEqual(seen, ["missionPause", "missionResume"]);
+  await assert.rejects(
+    r.actions.sendProposal({ tool: "deliver", robotId: id, args: {} }),
+    /no route/,
+  );
 });

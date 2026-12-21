@@ -233,7 +233,9 @@ test("capability removal while ARM confirmation is open prevents command deliver
     await expect(
       page.getByRole("button", { name: "Arm", exact: true }),
     ).toHaveCount(0);
-    await dialog.getByRole("button", { name: "Confirm", exact: true }).click();
+    await dialog
+      .getByRole("button", { name: "Confirm", exact: true })
+      .click({ delay: 1100 });
     await expect(
       page.getByRole("alert").filter({
         hasText: "Robot capabilities or control authority changed.",

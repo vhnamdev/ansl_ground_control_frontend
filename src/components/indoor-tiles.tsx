@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { parseNavSource, navSourceLabel } from "@/lib/nav-source";
 import { Badge } from "./ui";
 import { LocalMapPanel } from "./local-map-panel";
-import { MergedMapPanel } from "./merged-map-panel";
+import { MergeMapView } from "./merge-map-view";
+import { mergeBlocked } from "@/lib/map-merge-view";
 import { useBackend, useFleet } from "@/lib/backend/store";
 import { useI18n } from "@/lib/i18n";
 import { useGcs } from "@/lib/store";
@@ -17,25 +18,20 @@ import {
   tileColumns,
 } from "@/lib/indoor-tiles";
 
-/** Indoor map view: one live SLAM tile per active robot that sends a map, plus an optional merged tile. */
-export function IndoorTiles() {
+/** SLAM view: one live SLAM tile per active robot that sends a map, plus an optional merged tile. */
+export function IndoorTiles({ narrow = false }: { narrow?: boolean }) {
   const tr = useI18n();
   const fleet = useFleet();
-  const snapshots = useBackend((s) => s.snapshots);
   const health = useBackend((s) => s.health);
   const explore = useTeam((s) => s.explore);
   const selectedId = useGcs((s) => s.selectedId);
   const selectRobot = useGcs((s) => s.selectRobot);
   const [hasMap, setHasMap] = useState<Record<string, boolean>>({});
-  // A new explore status invalidates the request: merging after a mission needs a fresh click.
-  const [mergeRequest, setMergeRequest] = useState<{
-    explore: typeof explore;
-  }>();
+  const started = useTeam((s) => s.started);
+  const mergeReady = useTeam((s) => s.mergeReady);
+  const [merging, setMerging] = useState(false);
   const [tick, setTick] = useState(0);
-  const candidates = useMemo(
-    () => activeRobots(fleet, snapshots, health),
-    [fleet, snapshots, health],
-  );
+  const candidates = useMemo(() => activeRobots(fleet), [fleet]);
   const ids = useMemo(() => candidates.map((r) => r.id), [candidates]);
   const rotating = ids.length > TILE_STREAM_BUDGET;
   useEffect(() => {
@@ -49,29 +45,47 @@ export function IndoorTiles() {
   );
   // Tiles stay mounted so a robot can start sending later; only those with a frame are shown.
   const shown = candidates.filter((r) => hasMap[r.id]);
-  const canMerge = shown.length >= 2 && !explore?.running;
-  const merged = canMerge && !!mergeRequest && mergeRequest.explore === explore;
-  const count = shown.length + (merged ? 1 : 0);
+  // Owner rule: merge after Stop team; the view replaces the tiles until closed.
+  const blocked = mergeBlocked(
+    mergeReady,
+    started,
+    !!explore?.running,
+    shown.length,
+  );
+  const pair = shown.slice(0, 2) as [(typeof shown)[0], (typeof shown)[0]];
+  const view = merging && !blocked;
+  const count = shown.length;
   return (
     <div className="indoor-tiles" data-testid="indoor-tiles">
       <header className="indoor-header">
-        <strong>{tr("Indoor map")}</strong>
-        {canMerge && (
+        <strong>{tr(narrow ? "Live robot maps" : "SLAM")}</strong>
+        {shown.length >= 2 && (
           <button
             type="button"
-            className={`button${explore?.finished && !merged ? " primary" : ""}`}
-            aria-expanded={merged}
-            onClick={() => setMergeRequest(merged ? undefined : { explore })}
+            className={`button${!blocked && !view ? " primary" : ""}`}
+            disabled={!!blocked && !view}
+            title={blocked ? tr(blocked) : undefined}
+            aria-pressed={view}
+            onClick={() => setMerging(!view)}
           >
-            {tr(merged ? "Hide merged map" : "Merge maps")}
+            {tr(view ? "Hide merged map" : "Merge maps")}
           </button>
         )}
       </header>
+      {view && (
+        <MergeMapView
+          key={pair.map((r) => r.id).join()}
+          robots={pair}
+          onClose={() => setMerging(false)}
+        />
+      )}
       <div
         className="indoor-grid"
+        hidden={view}
         data-count={count}
         style={{
-          gridTemplateColumns: `repeat(${tileColumns(count)}, minmax(0, 1fr))`,
+          // Half-width pane: stack two maps, then two columns.
+          gridTemplateColumns: `repeat(${narrow ? (Math.min(count, 3) <= 2 ? 1 : 2) : tileColumns(count)}, minmax(0, 1fr))`,
         }}
       >
         {candidates.map((r) => (
@@ -109,18 +123,6 @@ export function IndoorTiles() {
             />
           </section>
         ))}
-        {merged && (
-          <section
-            className="indoor-tile indoor-tile-merged"
-            data-testid="indoor-merged-tile"
-            aria-label={tr("Merged map")}
-          >
-            <header>
-              <strong>{tr("Merged map")}</strong>
-            </header>
-            <MergedMapPanel only={shown.map((r) => r.id)} autoMerge />
-          </section>
-        )}
       </div>
       {shown.length === 0 && (
         <div className="indoor-empty" role="status">

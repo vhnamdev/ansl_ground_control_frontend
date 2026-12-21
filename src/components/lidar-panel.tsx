@@ -38,6 +38,10 @@ export function LidarPanel({
     const snapshot = state.snapshots[robotId]?.state;
     return telemetryNumber(snapshot?.headingDeg, snapshot?.quality);
   });
+  const offline = useBackend(
+    (state) =>
+      state.robots.find((r) => r.id === robotId)?.freshness === "OFFLINE",
+  );
   const canvas = useRef<HTMLCanvasElement>(null);
   const [frame, setFrame] = useState<Frame>();
   const [proximityAlert, setProximityAlert] = useState<ProximityAlert>();
@@ -323,24 +327,35 @@ export function LidarPanel({
           <i className="alert" /> &lt; {WARNING_DISTANCE_M.toFixed(1)} m
         </span>
       </div>
-      <canvas
-        ref={canvas}
-        className="lidar-canvas"
-        role="img"
-        aria-label={
-          fresh && proximityAlert
-            ? `${tr("LiDAR proximity alert")}: ${proximityAlert.closestDistanceM.toFixed(1)} m`
-            : tr(fresh ? "LiDAR proximity clear" : "No LiDAR proximity data")
-        }
-        data-proximity-state={
-          !fresh ? "stale" : proximityAlert ? "alert" : "clear"
-        }
-        data-nearest-front={
-          fresh && proximityAlert?.frontDistanceM !== undefined
-            ? proximityAlert.frontDistanceM.toFixed(1)
-            : undefined
-        }
-      />
+      <div className="empty-stage">
+        <canvas
+          ref={canvas}
+          className="lidar-canvas"
+          role="img"
+          aria-label={
+            fresh && proximityAlert
+              ? `${tr("LiDAR proximity alert")}: ${proximityAlert.closestDistanceM.toFixed(1)} m`
+              : tr(fresh ? "LiDAR proximity clear" : "No LiDAR proximity data")
+          }
+          data-proximity-state={
+            !fresh ? "stale" : proximityAlert ? "alert" : "clear"
+          }
+          data-nearest-front={
+            fresh && proximityAlert?.frontDistanceM !== undefined
+              ? proximityAlert.frontDistanceM.toFixed(1)
+              : undefined
+          }
+        />
+        {!fresh && (
+          <div className="empty-overlay" role="status">
+            {offline
+              ? tr("Robot offline")
+              : frame
+                ? `${tr("No LiDAR data")}: ${tr("last scan")} ${Math.round(ageMs / 1000)} s`
+                : tr("Waiting for the first scan")}
+          </div>
+        )}
+      </div>
     </section>
   );
 }

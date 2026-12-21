@@ -193,7 +193,26 @@ export function useDraggableOverlay(
     drag.current = undefined;
     setDragging(false);
     userPlaced.current = true;
-    if (current.current) save(current.current);
+    if (current.current) {
+      // GUI review G: snap to the nearest map edge so panels do not cover the routes.
+      const b = mapContainer.current?.getBoundingClientRect();
+      const r = overlay.current?.getBoundingClientRect();
+      let next = current.current;
+      if (b && r) {
+        const { x, y } = next;
+        const gap = 8;
+        const edges = [
+          [x, "x", gap],
+          [b.width - x - r.width, "x", b.width - r.width - gap],
+          [y, "y", gap],
+          [b.height - y - r.height, "y", b.height - r.height - gap],
+        ] as const;
+        const [, axis, value] = edges.reduce((a, e) => (e[0] < a[0] ? e : a));
+        next = clamp({ ...next, [axis]: value });
+        update(next);
+      }
+      save(next);
+    }
   };
   const keydown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (

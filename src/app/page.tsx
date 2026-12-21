@@ -1,5 +1,5 @@
-// Home page: the whole GCS is one client-side screen.
-import { GroundControl } from "@/components/ground-control";
+// Home: the default section lives at /single-robot.
+import { redirect } from "next/navigation";
 export default function Page() {
-  return <GroundControl />;
+  redirect("/single-robot");
 }

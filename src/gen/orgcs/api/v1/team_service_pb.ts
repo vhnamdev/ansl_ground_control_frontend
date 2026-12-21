@@ -15,7 +15,56 @@ import type { JsonObject, Message } from "@bufbuild/protobuf";
  * Describes the file orgcs/api/v1/team_service.proto.
  */
 export const file_orgcs_api_v1_team_service: GenFile = /*@__PURE__*/
-  fileDesc("Ch9vcmdjcy9hcGkvdjEvdGVhbV9zZXJ2aWNlLnByb3RvEgxvcmdjcy5hcGkudjEiIQoRR2V0Q2F0YWxvZ1JlcXVlc3QSDAoEbGFuZxgBIAEoCSJqChJHZXRDYXRhbG9nUmVzcG9uc2USKAoFdG9vbHMYASADKAsyGS5vcmdjcy5hcGkudjEuQ2F0YWxvZ1Rvb2wSKgoGc2tpbGxzGAIgAygLMhoub3JnY3MuYXBpLnYxLkNhdGFsb2dTa2lsbCJbCgtDYXRhbG9nVG9vbBIMCgRuYW1lGAEgASgJEhMKC2Rlc2NyaXB0aW9uGAIgASgJEhIKCnBlcm1pc3Npb24YAyABKAkSFQoNdmVoaWNsZV90eXBlcxgEIAMoCSJACgxDYXRhbG9nU2tpbGwSDAoEbmFtZRgBIAEoCRITCgtkZXNjcmlwdGlvbhgCIAEoCRINCgV0b29scxgDIAMoCSKJAQoTU3RhcnRTZXNzaW9uUmVxdWVzdBImCgR0ZWFtGAEgAygLMhgub3JnY3MuYXBpLnYxLlRlYW1NZW1iZXISIgoEYXJlYRgCIAMoCzIULm9yZ2NzLmFwaS52MS5MYXRMb24SDAoEbW9kZRgDIAEoCRIYChBleHBsb3JlX3JhZGl1c19tGAQgASgBIioKFFN0YXJ0U2Vzc2lvblJlc3BvbnNlEhIKCnNlc3Npb25faWQYASABKAkiRAoRUG9zdEV2ZW50UmVzcG9uc2USLwoGcmVzdWx0GAEgASgLMh8ub3JnY3MuYXBpLnYxLkludGVycHJldFJlc3BvbnNlIpICChBQb3N0RXZlbnRSZXF1ZXN0EhIKCnNlc3Npb25faWQYASABKAkSEAoIcm9ib3RfaWQYAiABKAkSDAoEY29kZRgDIAEoCRJCCgphdHRyaWJ1dGVzGAQgAygLMi4ub3JnY3MuYXBpLnYxLlBvc3RFdmVudFJlcXVlc3QuQXR0cmlidXRlc0VudHJ5Ei8KCmRldGVjdGlvbnMYBSADKAsyGy5vcmdjcy5hcGkudjEuVGVhbURldGVjdGlvbhIiCgRhcmVhGAYgAygLMhQub3JnY3MuYXBpLnYxLkxhdExvbhoxCg9BdHRyaWJ1dGVzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJCCgpUZWFtTWVtYmVyEhAKCHJvYm90X2lkGAEgASgJEhQKDHZlaGljbGVfdHlwZRgCIAEoCRIMCgRyb2xlGAMgASgJIlgKDVRlYW1EZXRlY3Rpb24SCgoCaWQYASABKAkSCwoDbGF0GAIgASgBEgsKA2xvbhgDIAEoARINCgVsYWJlbBgEIAEoCRISCgpjb25maWRlbmNlGAUgASgBIiIKBkxhdExvbhILCgNsYXQYASABKAESCwoDbG9uGAIgASgBItABChBJbnRlcnByZXRSZXF1ZXN0EgwKBHRleHQYASABKAkSDAoEbGFuZxgCIAEoCRImCgR0ZWFtGAMgAygLMhgub3JnY3MuYXBpLnYxLlRlYW1NZW1iZXISLwoKZGV0ZWN0aW9ucxgEIAMoCzIbLm9yZ2NzLmFwaS52MS5UZWFtRGV0ZWN0aW9uEiIKBGFyZWEYBSADKAsyFC5vcmdjcy5hcGkudjEuTGF0TG9uEg8KB3BlbmRpbmcYBiABKAgSEgoKc2Vzc2lvbl9pZBgHIAEoCSJsCghUZWFtVGFzaxIKCgJpZBgBIAEoCRIMCgR0b29sGAIgASgJEhAKCHJvYm90X2lkGAMgASgJEiUKBGFyZ3MYBCABKAsyFy5nb29nbGUucHJvdG9idWYuU3RydWN0Eg0KBWFmdGVyGAUgAygJIqcDChFJbnRlcnByZXRSZXNwb25zZRIPCgdvdXRjb21lGAEgASgJEg0KBXJlcGx5GAIgASgJEgwKBGxhbmcYAyABKAkSDgoGc291cmNlGAQgASgJEg0KBXNraWxsGAUgASgJEiUKBXRhc2tzGAYgAygLMhYub3JnY3MuYXBpLnYxLlRlYW1UYXNrEiAKBGdvYWwYByABKAsyEi5vcmdjcy5hcGkudjEuR29hbBIgCgRwbGFuGAggASgLMhIub3JnY3MuYXBpLnYxLlBsYW4SLQoJcHJvcG9zYWxzGAkgAygLMhoub3JnY3MuYXBpLnYxLlRlYW1Qcm9wb3NhbBInCgV0cmFjZRgKIAMoCzIYLm9yZ2NzLmFwaS52MS5UcmFjZUVudHJ5EhIKCnN1cGVyc2VkZWQYCyADKAkSIgoDbmx1GA0gASgLMhUub3JnY3MuYXBpLnYxLk5sdUluZm8SIQoFc3RlcHMYDiADKAsyEi5vcmdjcy5hcGkudjEuU3RlcBInCgh0ZWFtX21hcBgMIAEoCzIVLm9yZ2NzLmFwaS52MS5UZWFtTWFwIr4BCgdUZWFtTWFwEg0KBXNvdXRoGAEgASgBEgwKBHdlc3QYAiABKAESDQoFbm9ydGgYAyABKAESDAoEZWFzdBgEIAEoARIMCgRyb3dzGAUgASgFEgwKBGNvbHMYBiABKAUSDgoGY2VsbF9tGAcgASgBEg0KBWNlbGxzGAggASgMEg8KB3ZlcnNpb24YCSABKAUSLQoJb2JzdGFjbGVzGAogAygLMhoub3JnY3MuYXBpLnYxLlRlYW1PYnN0YWNsZSJACgxUZWFtT2JzdGFjbGUSCgoCaWQYASABKAkSJAoGcG9pbnRzGAIgAygLMhQub3JnY3MuYXBpLnYxLkxhdExvbiJpCgRHb2FsEgwKBG5hbWUYASABKAkSJQoEYXJncxgCIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3QSLAoLY29uc3RyYWludHMYAyABKAsyFy5nb29nbGUucHJvdG9idWYuU3RydWN0Il8KCFBsYW5Ob2RlEgoKAmlkGAEgASgJEg0KBWxhYmVsGAIgASgJEg4KBnN0YXR1cxgDIAEoCRIoCghjaGlsZHJlbhgEIAMoCzIWLm9yZ2NzLmFwaS52MS5QbGFuTm9kZSIsCgRQbGFuEiQKBHRyZWUYASADKAsyFi5vcmdjcy5hcGkudjEuUGxhbk5vZGUigAEKDFRlYW1Qcm9wb3NhbBIKCgJpZBgBIAEoCRIMCgR0b29sGAIgASgJEhAKCHJvYm90X2lkGAMgASgJEiUKBGFyZ3MYBCABKAsyFy5nb29nbGUucHJvdG9idWYuU3RydWN0Eg4KBnJlYXNvbhgFIAEoCRINCgVhZnRlchgGIAMoCSJ9CgpUcmFjZUVudHJ5EgwKBHRvb2wYASABKAkSEgoKcGVybWlzc2lvbhgCIAEoCRIlCgRhcmdzGAMgASgLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdBImCgZyZXN1bHQYBCABKAsyFi5nb29nbGUucHJvdG9idWYuVmFsdWUiPgoRVHJhbnNjcmliZVJlcXVlc3QSDQoFYXVkaW8YASABKAwSDAoEbWltZRgCIAEoCRIMCgRsYW5nGAMgASgJIjAKElRyYW5zY3JpYmVSZXNwb25zZRIMCgR0ZXh0GAEgASgJEgwKBGxhbmcYAiABKAkimQEKB05sdUluZm8SDgoGc291cmNlGAEgASgJEgwKBGxhbmcYAiABKAkSDAoEa2luZBgDIAEoCRISCgpjb25maWRlbmNlGAQgASgBEicKBGFjdHMYBSADKAsyGS5vcmdjcy5hcGkudjEuU2NvcmVkTGFiZWwSJQoFc2xvdHMYBiADKAsyFi5vcmdjcy5hcGkudjEuU2xvdFNwYW4iKgoLU2NvcmVkTGFiZWwSDAoEbmFtZRgBIAEoCRINCgVzY29yZRgCIAEoASInCghTbG90U3BhbhIMCgR0ZXh0GAEgASgJEg0KBWxhYmVsGAIgASgJIlIKBFN0ZXASDAoEa2luZBgBIAEoCRIMCgRuYW1lGAIgASgJEhIKCnBlcm1pc3Npb24YAyABKAkSDgoGZGV0YWlsGAQgASgJEgoKAm9rGAUgASgIMqIDCgtUZWFtU2VydmljZRJMCglJbnRlcnByZXQSHi5vcmdjcy5hcGkudjEuSW50ZXJwcmV0UmVxdWVzdBofLm9yZ2NzLmFwaS52MS5JbnRlcnByZXRSZXNwb25zZRJVCgxTdGFydFNlc3Npb24SIS5vcmdjcy5hcGkudjEuU3RhcnRTZXNzaW9uUmVxdWVzdBoiLm9yZ2NzLmFwaS52MS5TdGFydFNlc3Npb25SZXNwb25zZRJPCgpUcmFuc2NyaWJlEh8ub3JnY3MuYXBpLnYxLlRyYW5zY3JpYmVSZXF1ZXN0GiAub3JnY3MuYXBpLnYxLlRyYW5zY3JpYmVSZXNwb25zZRJMCglQb3N0RXZlbnQSHi5vcmdjcy5hcGkudjEuUG9zdEV2ZW50UmVxdWVzdBofLm9yZ2NzLmFwaS52MS5Qb3N0RXZlbnRSZXNwb25zZRJPCgpHZXRDYXRhbG9nEh8ub3JnY3MuYXBpLnYxLkdldENhdGFsb2dSZXF1ZXN0GiAub3JnY3MuYXBpLnYxLkdldENhdGFsb2dSZXNwb25zZWIGcHJvdG8z", [file_google_protobuf_struct]);
+  fileDesc("Ch9vcmdjcy9hcGkvdjEvdGVhbV9zZXJ2aWNlLnByb3RvEgxvcmdjcy5hcGkudjEibAoVUmVjb3JkQXBwcm92YWxSZXF1ZXN0EhIKCnNlc3Npb25faWQYASABKAkSFAoMcHJvcG9zYWxfaWRzGAIgAygJEhEKCXJvYm90X2lkcxgDIAMoCRIWCg5wbGFuX29wdGlvbl9pZBgEIAEoCSIYChZSZWNvcmRBcHByb3ZhbFJlc3BvbnNlIiEKEUdldENhdGFsb2dSZXF1ZXN0EgwKBGxhbmcYASABKAkiagoSR2V0Q2F0YWxvZ1Jlc3BvbnNlEigKBXRvb2xzGAEgAygLMhkub3JnY3MuYXBpLnYxLkNhdGFsb2dUb29sEioKBnNraWxscxgCIAMoCzIaLm9yZ2NzLmFwaS52MS5DYXRhbG9nU2tpbGwiWwoLQ2F0YWxvZ1Rvb2wSDAoEbmFtZRgBIAEoCRITCgtkZXNjcmlwdGlvbhgCIAEoCRISCgpwZXJtaXNzaW9uGAMgASgJEhUKDXZlaGljbGVfdHlwZXMYBCADKAkiQAoMQ2F0YWxvZ1NraWxsEgwKBG5hbWUYASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAkSDQoFdG9vbHMYAyADKAkiiQEKE1N0YXJ0U2Vzc2lvblJlcXVlc3QSJgoEdGVhbRgBIAMoCzIYLm9yZ2NzLmFwaS52MS5UZWFtTWVtYmVyEiIKBGFyZWEYAiADKAsyFC5vcmdjcy5hcGkudjEuTGF0TG9uEgwKBG1vZGUYAyABKAkSGAoQZXhwbG9yZV9yYWRpdXNfbRgEIAEoASIqChRTdGFydFNlc3Npb25SZXNwb25zZRISCgpzZXNzaW9uX2lkGAEgASgJIkQKEVBvc3RFdmVudFJlc3BvbnNlEi8KBnJlc3VsdBgBIAEoCzIfLm9yZ2NzLmFwaS52MS5JbnRlcnByZXRSZXNwb25zZSKSAgoQUG9zdEV2ZW50UmVxdWVzdBISCgpzZXNzaW9uX2lkGAEgASgJEhAKCHJvYm90X2lkGAIgASgJEgwKBGNvZGUYAyABKAkSQgoKYXR0cmlidXRlcxgEIAMoCzIuLm9yZ2NzLmFwaS52MS5Qb3N0RXZlbnRSZXF1ZXN0LkF0dHJpYnV0ZXNFbnRyeRIvCgpkZXRlY3Rpb25zGAUgAygLMhsub3JnY3MuYXBpLnYxLlRlYW1EZXRlY3Rpb24SIgoEYXJlYRgGIAMoCzIULm9yZ2NzLmFwaS52MS5MYXRMb24aMQoPQXR0cmlidXRlc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiQgoKVGVhbU1lbWJlchIQCghyb2JvdF9pZBgBIAEoCRIUCgx2ZWhpY2xlX3R5cGUYAiABKAkSDAoEcm9sZRgDIAEoCSJYCg1UZWFtRGV0ZWN0aW9uEgoKAmlkGAEgASgJEgsKA2xhdBgCIAEoARILCgNsb24YAyABKAESDQoFbGFiZWwYBCABKAkSEgoKY29uZmlkZW5jZRgFIAEoASIiCgZMYXRMb24SCwoDbGF0GAEgASgBEgsKA2xvbhgCIAEoASLnAQoQSW50ZXJwcmV0UmVxdWVzdBIMCgR0ZXh0GAEgASgJEgwKBGxhbmcYAiABKAkSJgoEdGVhbRgDIAMoCzIYLm9yZ2NzLmFwaS52MS5UZWFtTWVtYmVyEi8KCmRldGVjdGlvbnMYBCADKAsyGy5vcmdjcy5hcGkudjEuVGVhbURldGVjdGlvbhIiCgRhcmVhGAUgAygLMhQub3JnY3MuYXBpLnYxLkxhdExvbhIPCgdwZW5kaW5nGAYgASgIEhIKCnNlc3Npb25faWQYByABKAkSFQoNc2VsZWN0X29wdGlvbhgIIAEoCSJsCghUZWFtVGFzaxIKCgJpZBgBIAEoCRIMCgR0b29sGAIgASgJEhAKCHJvYm90X2lkGAMgASgJEiUKBGFyZ3MYBCABKAsyFy5nb29nbGUucHJvdG9idWYuU3RydWN0Eg0KBWFmdGVyGAUgAygJItIDChFJbnRlcnByZXRSZXNwb25zZRIPCgdvdXRjb21lGAEgASgJEg0KBXJlcGx5GAIgASgJEgwKBGxhbmcYAyABKAkSDgoGc291cmNlGAQgASgJEg0KBXNraWxsGAUgASgJEiUKBXRhc2tzGAYgAygLMhYub3JnY3MuYXBpLnYxLlRlYW1UYXNrEiAKBGdvYWwYByABKAsyEi5vcmdjcy5hcGkudjEuR29hbBIgCgRwbGFuGAggASgLMhIub3JnY3MuYXBpLnYxLlBsYW4SLQoJcHJvcG9zYWxzGAkgAygLMhoub3JnY3MuYXBpLnYxLlRlYW1Qcm9wb3NhbBInCgV0cmFjZRgKIAMoCzIYLm9yZ2NzLmFwaS52MS5UcmFjZUVudHJ5EhIKCnN1cGVyc2VkZWQYCyADKAkSIgoDbmx1GA0gASgLMhUub3JnY3MuYXBpLnYxLk5sdUluZm8SIQoFc3RlcHMYDiADKAsyEi5vcmdjcy5hcGkudjEuU3RlcBInCgh0ZWFtX21hcBgMIAEoCzIVLm9yZ2NzLmFwaS52MS5UZWFtTWFwEikKB29wdGlvbnMYDyADKAsyGC5vcmdjcy5hcGkudjEuUGxhbk9wdGlvbiLcAQoKUGxhbk9wdGlvbhIKCgJpZBgBIAEoCRINCgVsYWJlbBgCIAEoCRIPCgdzdW1tYXJ5GAMgASgJEhEKCXJvYm90X2lkcxgEIAMoCRISCgplc3RfdGltZV9zGAUgASgBEgwKBHJpc2sYBiABKAkSEAoIcmlza193aHkYByABKAkSEgoKY29uZmlkZW5jZRgIIAEoARIYChBjb25maWRlbmNlX2Jhc2lzGAkgASgJEi0KCXByb3Bvc2FscxgKIAMoCzIaLm9yZ2NzLmFwaS52MS5UZWFtUHJvcG9zYWwivgEKB1RlYW1NYXASDQoFc291dGgYASABKAESDAoEd2VzdBgCIAEoARINCgVub3J0aBgDIAEoARIMCgRlYXN0GAQgASgBEgwKBHJvd3MYBSABKAUSDAoEY29scxgGIAEoBRIOCgZjZWxsX20YByABKAESDQoFY2VsbHMYCCABKAwSDwoHdmVyc2lvbhgJIAEoBRItCglvYnN0YWNsZXMYCiADKAsyGi5vcmdjcy5hcGkudjEuVGVhbU9ic3RhY2xlIkAKDFRlYW1PYnN0YWNsZRIKCgJpZBgBIAEoCRIkCgZwb2ludHMYAiADKAsyFC5vcmdjcy5hcGkudjEuTGF0TG9uImkKBEdvYWwSDAoEbmFtZRgBIAEoCRIlCgRhcmdzGAIgASgLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdBIsCgtjb25zdHJhaW50cxgDIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3QiXwoIUGxhbk5vZGUSCgoCaWQYASABKAkSDQoFbGFiZWwYAiABKAkSDgoGc3RhdHVzGAMgASgJEigKCGNoaWxkcmVuGAQgAygLMhYub3JnY3MuYXBpLnYxLlBsYW5Ob2RlIiwKBFBsYW4SJAoEdHJlZRgBIAMoCzIWLm9yZ2NzLmFwaS52MS5QbGFuTm9kZSKAAQoMVGVhbVByb3Bvc2FsEgoKAmlkGAEgASgJEgwKBHRvb2wYAiABKAkSEAoIcm9ib3RfaWQYAyABKAkSJQoEYXJncxgEIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3QSDgoGcmVhc29uGAUgASgJEg0KBWFmdGVyGAYgAygJIn0KClRyYWNlRW50cnkSDAoEdG9vbBgBIAEoCRISCgpwZXJtaXNzaW9uGAIgASgJEiUKBGFyZ3MYAyABKAsyFy5nb29nbGUucHJvdG9idWYuU3RydWN0EiYKBnJlc3VsdBgEIAEoCzIWLmdvb2dsZS5wcm90b2J1Zi5WYWx1ZSI+ChFUcmFuc2NyaWJlUmVxdWVzdBINCgVhdWRpbxgBIAEoDBIMCgRtaW1lGAIgASgJEgwKBGxhbmcYAyABKAkiMAoSVHJhbnNjcmliZVJlc3BvbnNlEgwKBHRleHQYASABKAkSDAoEbGFuZxgCIAEoCSKZAQoHTmx1SW5mbxIOCgZzb3VyY2UYASABKAkSDAoEbGFuZxgCIAEoCRIMCgRraW5kGAMgASgJEhIKCmNvbmZpZGVuY2UYBCABKAESJwoEYWN0cxgFIAMoCzIZLm9yZ2NzLmFwaS52MS5TY29yZWRMYWJlbBIlCgVzbG90cxgGIAMoCzIWLm9yZ2NzLmFwaS52MS5TbG90U3BhbiIqCgtTY29yZWRMYWJlbBIMCgRuYW1lGAEgASgJEg0KBXNjb3JlGAIgASgBIicKCFNsb3RTcGFuEgwKBHRleHQYASABKAkSDQoFbGFiZWwYAiABKAkiUgoEU3RlcBIMCgRraW5kGAEgASgJEgwKBG5hbWUYAiABKAkSEgoKcGVybWlzc2lvbhgDIAEoCRIOCgZkZXRhaWwYBCABKAkSCgoCb2sYBSABKAgy/wMKC1RlYW1TZXJ2aWNlEkwKCUludGVycHJldBIeLm9yZ2NzLmFwaS52MS5JbnRlcnByZXRSZXF1ZXN0Gh8ub3JnY3MuYXBpLnYxLkludGVycHJldFJlc3BvbnNlElUKDFN0YXJ0U2Vzc2lvbhIhLm9yZ2NzLmFwaS52MS5TdGFydFNlc3Npb25SZXF1ZXN0GiIub3JnY3MuYXBpLnYxLlN0YXJ0U2Vzc2lvblJlc3BvbnNlEk8KClRyYW5zY3JpYmUSHy5vcmdjcy5hcGkudjEuVHJhbnNjcmliZVJlcXVlc3QaIC5vcmdjcy5hcGkudjEuVHJhbnNjcmliZVJlc3BvbnNlEkwKCVBvc3RFdmVudBIeLm9yZ2NzLmFwaS52MS5Qb3N0RXZlbnRSZXF1ZXN0Gh8ub3JnY3MuYXBpLnYxLlBvc3RFdmVudFJlc3BvbnNlElsKDlJlY29yZEFwcHJvdmFsEiMub3JnY3MuYXBpLnYxLlJlY29yZEFwcHJvdmFsUmVxdWVzdBokLm9yZ2NzLmFwaS52MS5SZWNvcmRBcHByb3ZhbFJlc3BvbnNlEk8KCkdldENhdGFsb2cSHy5vcmdjcy5hcGkudjEuR2V0Q2F0YWxvZ1JlcXVlc3QaIC5vcmdjcy5hcGkudjEuR2V0Q2F0YWxvZ1Jlc3BvbnNlYgZwcm90bzM", [file_google_protobuf_struct]);
+
+/**
+ * @generated from message orgcs.api.v1.RecordApprovalRequest
+ */
+export type RecordApprovalRequest = Message<"orgcs.api.v1.RecordApprovalRequest"> & {
+  /**
+   * @generated from field: string session_id = 1;
+   */
+  sessionId: string;
+
+  /**
+   * @generated from field: repeated string proposal_ids = 2;
+   */
+  proposalIds: string[];
+
+  /**
+   * Must all be robots of the session.
+   *
+   * @generated from field: repeated string robot_ids = 3;
+   */
+  robotIds: string[];
+
+  /**
+   * The plan option the operator picked, if the plan had options.
+   *
+   * @generated from field: string plan_option_id = 4;
+   */
+  planOptionId: string;
+};
+
+/**
+ * Describes the message orgcs.api.v1.RecordApprovalRequest.
+ * Use `create(RecordApprovalRequestSchema)` to create a new message.
+ */
+export const RecordApprovalRequestSchema: GenMessage<RecordApprovalRequest> = /*@__PURE__*/
+  messageDesc(file_orgcs_api_v1_team_service, 0);
+
+/**
+ * @generated from message orgcs.api.v1.RecordApprovalResponse
+ */
+export type RecordApprovalResponse = Message<"orgcs.api.v1.RecordApprovalResponse"> & {
+};
+
+/**
+ * Describes the message orgcs.api.v1.RecordApprovalResponse.
+ * Use `create(RecordApprovalResponseSchema)` to create a new message.
+ */
+export const RecordApprovalResponseSchema: GenMessage<RecordApprovalResponse> = /*@__PURE__*/
+  messageDesc(file_orgcs_api_v1_team_service, 1);
 
 /**
  * @generated from message orgcs.api.v1.GetCatalogRequest
@@ -34,7 +83,7 @@ export type GetCatalogRequest = Message<"orgcs.api.v1.GetCatalogRequest"> & {
  * Use `create(GetCatalogRequestSchema)` to create a new message.
  */
 export const GetCatalogRequestSchema: GenMessage<GetCatalogRequest> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_team_service, 0);
+  messageDesc(file_orgcs_api_v1_team_service, 2);
 
 /**
  * @generated from message orgcs.api.v1.GetCatalogResponse
@@ -56,7 +105,7 @@ export type GetCatalogResponse = Message<"orgcs.api.v1.GetCatalogResponse"> & {
  * Use `create(GetCatalogResponseSchema)` to create a new message.
  */
 export const GetCatalogResponseSchema: GenMessage<GetCatalogResponse> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_team_service, 1);
+  messageDesc(file_orgcs_api_v1_team_service, 3);
 
 /**
  * @generated from message orgcs.api.v1.CatalogTool
@@ -90,7 +139,7 @@ export type CatalogTool = Message<"orgcs.api.v1.CatalogTool"> & {
  * Use `create(CatalogToolSchema)` to create a new message.
  */
 export const CatalogToolSchema: GenMessage<CatalogTool> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_team_service, 2);
+  messageDesc(file_orgcs_api_v1_team_service, 4);
 
 /**
  * @generated from message orgcs.api.v1.CatalogSkill
@@ -119,7 +168,7 @@ export type CatalogSkill = Message<"orgcs.api.v1.CatalogSkill"> & {
  * Use `create(CatalogSkillSchema)` to create a new message.
  */
 export const CatalogSkillSchema: GenMessage<CatalogSkill> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_team_service, 3);
+  messageDesc(file_orgcs_api_v1_team_service, 5);
 
 /**
  * @generated from message orgcs.api.v1.StartSessionRequest
@@ -156,7 +205,7 @@ export type StartSessionRequest = Message<"orgcs.api.v1.StartSessionRequest"> & 
  * Use `create(StartSessionRequestSchema)` to create a new message.
  */
 export const StartSessionRequestSchema: GenMessage<StartSessionRequest> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_team_service, 4);
+  messageDesc(file_orgcs_api_v1_team_service, 6);
 
 /**
  * @generated from message orgcs.api.v1.StartSessionResponse
@@ -173,7 +222,7 @@ export type StartSessionResponse = Message<"orgcs.api.v1.StartSessionResponse"> 
  * Use `create(StartSessionResponseSchema)` to create a new message.
  */
 export const StartSessionResponseSchema: GenMessage<StartSessionResponse> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_team_service, 5);
+  messageDesc(file_orgcs_api_v1_team_service, 7);
 
 /**
  * @generated from message orgcs.api.v1.PostEventResponse
@@ -190,7 +239,7 @@ export type PostEventResponse = Message<"orgcs.api.v1.PostEventResponse"> & {
  * Use `create(PostEventResponseSchema)` to create a new message.
  */
 export const PostEventResponseSchema: GenMessage<PostEventResponse> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_team_service, 6);
+  messageDesc(file_orgcs_api_v1_team_service, 8);
 
 /**
  * @generated from message orgcs.api.v1.PostEventRequest
@@ -234,7 +283,7 @@ export type PostEventRequest = Message<"orgcs.api.v1.PostEventRequest"> & {
  * Use `create(PostEventRequestSchema)` to create a new message.
  */
 export const PostEventRequestSchema: GenMessage<PostEventRequest> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_team_service, 7);
+  messageDesc(file_orgcs_api_v1_team_service, 9);
 
 /**
  * @generated from message orgcs.api.v1.TeamMember
@@ -263,7 +312,7 @@ export type TeamMember = Message<"orgcs.api.v1.TeamMember"> & {
  * Use `create(TeamMemberSchema)` to create a new message.
  */
 export const TeamMemberSchema: GenMessage<TeamMember> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_team_service, 8);
+  messageDesc(file_orgcs_api_v1_team_service, 10);
 
 /**
  * @generated from message orgcs.api.v1.TeamDetection
@@ -300,7 +349,7 @@ export type TeamDetection = Message<"orgcs.api.v1.TeamDetection"> & {
  * Use `create(TeamDetectionSchema)` to create a new message.
  */
 export const TeamDetectionSchema: GenMessage<TeamDetection> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_team_service, 9);
+  messageDesc(file_orgcs_api_v1_team_service, 11);
 
 /**
  * @generated from message orgcs.api.v1.LatLon
@@ -322,7 +371,7 @@ export type LatLon = Message<"orgcs.api.v1.LatLon"> & {
  * Use `create(LatLonSchema)` to create a new message.
  */
 export const LatLonSchema: GenMessage<LatLon> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_team_service, 10);
+  messageDesc(file_orgcs_api_v1_team_service, 12);
 
 /**
  * @generated from message orgcs.api.v1.InterpretRequest
@@ -366,6 +415,14 @@ export type InterpretRequest = Message<"orgcs.api.v1.InterpretRequest"> & {
    * @generated from field: string session_id = 7;
    */
   sessionId: string;
+
+  /**
+   * Choose one of the PlanOption ids from the last response (text may then be empty). "A" is a no-op.
+   * The chosen plan's proposals replace the default plan's pending ones (listed in `superseded`).
+   *
+   * @generated from field: string select_option = 8;
+   */
+  selectOption: string;
 };
 
 /**
@@ -373,7 +430,7 @@ export type InterpretRequest = Message<"orgcs.api.v1.InterpretRequest"> & {
  * Use `create(InterpretRequestSchema)` to create a new message.
  */
 export const InterpretRequestSchema: GenMessage<InterpretRequest> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_team_service, 11);
+  messageDesc(file_orgcs_api_v1_team_service, 13);
 
 /**
  * @generated from message orgcs.api.v1.TeamTask
@@ -414,7 +471,7 @@ export type TeamTask = Message<"orgcs.api.v1.TeamTask"> & {
  * Use `create(TeamTaskSchema)` to create a new message.
  */
 export const TeamTaskSchema: GenMessage<TeamTask> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_team_service, 12);
+  messageDesc(file_orgcs_api_v1_team_service, 14);
 
 /**
  * @generated from message orgcs.api.v1.InterpretResponse
@@ -501,6 +558,14 @@ export type InterpretResponse = Message<"orgcs.api.v1.InterpretResponse"> & {
    * @generated from field: orgcs.api.v1.TeamMap team_map = 12;
    */
   teamMap?: TeamMap | undefined;
+
+  /**
+   * Up to three alternative plans for one goal command; options[0] ("A") equals `proposals`. Empty when
+   * the command is unclear or no real alternative exists.
+   *
+   * @generated from field: repeated orgcs.api.v1.PlanOption options = 15;
+   */
+  options: PlanOption[];
 };
 
 /**
@@ -508,7 +573,81 @@ export type InterpretResponse = Message<"orgcs.api.v1.InterpretResponse"> & {
  * Use `create(InterpretResponseSchema)` to create a new message.
  */
 export const InterpretResponseSchema: GenMessage<InterpretResponse> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_team_service, 13);
+  messageDesc(file_orgcs_api_v1_team_service, 15);
+
+/**
+ * @generated from message orgcs.api.v1.PlanOption
+ */
+export type PlanOption = Message<"orgcs.api.v1.PlanOption"> & {
+  /**
+   * "A", "B", "C". Send it back in InterpretRequest.select_option.
+   *
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * "Plan A".
+   *
+   * @generated from field: string label = 2;
+   */
+  label: string;
+
+  /**
+   * One line: why this plan.
+   *
+   * @generated from field: string summary = 3;
+   */
+  summary: string;
+
+  /**
+   * @generated from field: repeated string robot_ids = 4;
+   */
+  robotIds: string[];
+
+  /**
+   * Longest robot travel time to its target, seconds; 0 = unknown.
+   *
+   * @generated from field: double est_time_s = 5;
+   */
+  estTimeS: number;
+
+  /**
+   * low, medium, high.
+   *
+   * @generated from field: string risk = 6;
+   */
+  risk: string;
+
+  /**
+   * @generated from field: string risk_why = 7;
+   */
+  riskWhy: string;
+
+  /**
+   * 0..1 understanding confidence, -1 = unknown.
+   *
+   * @generated from field: double confidence = 8;
+   */
+  confidence: number;
+
+  /**
+   * @generated from field: string confidence_basis = 9;
+   */
+  confidenceBasis: string;
+
+  /**
+   * @generated from field: repeated orgcs.api.v1.TeamProposal proposals = 10;
+   */
+  proposals: TeamProposal[];
+};
+
+/**
+ * Describes the message orgcs.api.v1.PlanOption.
+ * Use `create(PlanOptionSchema)` to create a new message.
+ */
+export const PlanOptionSchema: GenMessage<PlanOption> = /*@__PURE__*/
+  messageDesc(file_orgcs_api_v1_team_service, 16);
 
 /**
  * @generated from message orgcs.api.v1.TeamMap
@@ -573,7 +712,7 @@ export type TeamMap = Message<"orgcs.api.v1.TeamMap"> & {
  * Use `create(TeamMapSchema)` to create a new message.
  */
 export const TeamMapSchema: GenMessage<TeamMap> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_team_service, 14);
+  messageDesc(file_orgcs_api_v1_team_service, 17);
 
 /**
  * @generated from message orgcs.api.v1.TeamObstacle
@@ -595,7 +734,7 @@ export type TeamObstacle = Message<"orgcs.api.v1.TeamObstacle"> & {
  * Use `create(TeamObstacleSchema)` to create a new message.
  */
 export const TeamObstacleSchema: GenMessage<TeamObstacle> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_team_service, 15);
+  messageDesc(file_orgcs_api_v1_team_service, 18);
 
 /**
  * @generated from message orgcs.api.v1.Goal
@@ -622,7 +761,7 @@ export type Goal = Message<"orgcs.api.v1.Goal"> & {
  * Use `create(GoalSchema)` to create a new message.
  */
 export const GoalSchema: GenMessage<Goal> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_team_service, 16);
+  messageDesc(file_orgcs_api_v1_team_service, 19);
 
 /**
  * @generated from message orgcs.api.v1.PlanNode
@@ -656,7 +795,7 @@ export type PlanNode = Message<"orgcs.api.v1.PlanNode"> & {
  * Use `create(PlanNodeSchema)` to create a new message.
  */
 export const PlanNodeSchema: GenMessage<PlanNode> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_team_service, 17);
+  messageDesc(file_orgcs_api_v1_team_service, 20);
 
 /**
  * @generated from message orgcs.api.v1.Plan
@@ -673,7 +812,7 @@ export type Plan = Message<"orgcs.api.v1.Plan"> & {
  * Use `create(PlanSchema)` to create a new message.
  */
 export const PlanSchema: GenMessage<Plan> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_team_service, 18);
+  messageDesc(file_orgcs_api_v1_team_service, 21);
 
 /**
  * @generated from message orgcs.api.v1.TeamProposal
@@ -717,7 +856,7 @@ export type TeamProposal = Message<"orgcs.api.v1.TeamProposal"> & {
  * Use `create(TeamProposalSchema)` to create a new message.
  */
 export const TeamProposalSchema: GenMessage<TeamProposal> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_team_service, 19);
+  messageDesc(file_orgcs_api_v1_team_service, 22);
 
 /**
  * @generated from message orgcs.api.v1.TraceEntry
@@ -751,7 +890,7 @@ export type TraceEntry = Message<"orgcs.api.v1.TraceEntry"> & {
  * Use `create(TraceEntrySchema)` to create a new message.
  */
 export const TraceEntrySchema: GenMessage<TraceEntry> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_team_service, 20);
+  messageDesc(file_orgcs_api_v1_team_service, 23);
 
 /**
  * @generated from message orgcs.api.v1.TranscribeRequest
@@ -782,7 +921,7 @@ export type TranscribeRequest = Message<"orgcs.api.v1.TranscribeRequest"> & {
  * Use `create(TranscribeRequestSchema)` to create a new message.
  */
 export const TranscribeRequestSchema: GenMessage<TranscribeRequest> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_team_service, 21);
+  messageDesc(file_orgcs_api_v1_team_service, 24);
 
 /**
  * @generated from message orgcs.api.v1.TranscribeResponse
@@ -804,7 +943,7 @@ export type TranscribeResponse = Message<"orgcs.api.v1.TranscribeResponse"> & {
  * Use `create(TranscribeResponseSchema)` to create a new message.
  */
 export const TranscribeResponseSchema: GenMessage<TranscribeResponse> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_team_service, 22);
+  messageDesc(file_orgcs_api_v1_team_service, 25);
 
 /**
  * @generated from message orgcs.api.v1.NluInfo
@@ -850,7 +989,7 @@ export type NluInfo = Message<"orgcs.api.v1.NluInfo"> & {
  * Use `create(NluInfoSchema)` to create a new message.
  */
 export const NluInfoSchema: GenMessage<NluInfo> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_team_service, 23);
+  messageDesc(file_orgcs_api_v1_team_service, 26);
 
 /**
  * @generated from message orgcs.api.v1.ScoredLabel
@@ -872,7 +1011,7 @@ export type ScoredLabel = Message<"orgcs.api.v1.ScoredLabel"> & {
  * Use `create(ScoredLabelSchema)` to create a new message.
  */
 export const ScoredLabelSchema: GenMessage<ScoredLabel> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_team_service, 24);
+  messageDesc(file_orgcs_api_v1_team_service, 27);
 
 /**
  * @generated from message orgcs.api.v1.SlotSpan
@@ -896,7 +1035,7 @@ export type SlotSpan = Message<"orgcs.api.v1.SlotSpan"> & {
  * Use `create(SlotSpanSchema)` to create a new message.
  */
 export const SlotSpanSchema: GenMessage<SlotSpan> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_team_service, 25);
+  messageDesc(file_orgcs_api_v1_team_service, 28);
 
 /**
  * @generated from message orgcs.api.v1.Step
@@ -939,7 +1078,7 @@ export type Step = Message<"orgcs.api.v1.Step"> & {
  * Use `create(StepSchema)` to create a new message.
  */
 export const StepSchema: GenMessage<Step> = /*@__PURE__*/
-  messageDesc(file_orgcs_api_v1_team_service, 26);
+  messageDesc(file_orgcs_api_v1_team_service, 29);
 
 /**
  * @generated from service orgcs.api.v1.TeamService
@@ -983,6 +1122,17 @@ export const TeamService: GenService<{
     methodKind: "unary";
     input: typeof PostEventRequestSchema;
     output: typeof PostEventResponseSchema;
+  },
+  /**
+   * Audit only: records that the caller approved a proposed plan (audit action
+   * team.plan.approve). It does not start anything and does not touch the coordinator.
+   *
+   * @generated from rpc orgcs.api.v1.TeamService.RecordApproval
+   */
+  recordApproval: {
+    methodKind: "unary";
+    input: typeof RecordApprovalRequestSchema;
+    output: typeof RecordApprovalResponseSchema;
   },
   /**
    * Every tool and skill the coordinator has, for the explanation view.

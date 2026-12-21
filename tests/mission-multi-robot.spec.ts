@@ -17,7 +17,9 @@ import {
   AcquireLeaseRequestSchema,
   AcquireLeaseResponseSchema,
   RenewLeaseResponseSchema,
+  CommandStatus,
   IssueCommandRequestSchema,
+  IssueCommandResponseSchema,
 } from "../src/gen/orgcs/api/v1/control_service_pb";
 import { OperatingMode } from "../src/gen/orgcs/urp/v1/state_pb";
 import { MissionRunState } from "../src/gen/orgcs/urp/v1/mission_pb";
@@ -81,6 +83,18 @@ test("two UGV drafts stay isolated and upload/start on their owning robots while
   ];
 
   const handlers: StubOptions["handlers"] = {
+    // Telemetry follows the commands, as on a real robot (Manual -> arm -> Mission).
+    IssueCommand: (body) => {
+      const request = fromBinary(IssueCommandRequestSchema, body);
+      const mode = draftStates.find((x) => x.robotId === request.robotId)!.state
+        .mode as { mode: string; operatingMode: number; armed?: boolean };
+      const c = request.command;
+      if (c.case === "setOperatingMode") {
+        mode.operatingMode = c.value.mode;
+        mode.mode = c.value.mode === OperatingMode.MANUAL ? "MANUAL" : "HOLD";
+      } else if (c.case === "arm") mode.armed = true;
+      return undefined;
+    },
     GetLatestStates: () =>
       binary(GetLatestStatesResponseSchema, {
         states: draftStates,
@@ -247,7 +261,7 @@ test("two UGV drafts stay isolated and upload/start on their owning robots while
     await page
       .getByRole("dialog", { name: "Start mission" })
       .getByRole("button", { name: "Start", exact: true })
-      .click();
+      .click({ delay: 1100 });
     await expect(panel).toContainText("Mission started");
   };
 
@@ -288,7 +302,7 @@ test("two UGV drafts stay isolated and upload/start on their owning robots while
   }
 
   await page
-    .getByRole("button", { name: "Live operations", exact: true })
+    .getByRole("button", { name: "Single robot", exact: true })
     .first()
     .click();
   await expect(page.locator('.map-wp[data-robot="api-ugv"]')).toHaveCount(2);
@@ -312,6 +326,75 @@ test("two UGV drafts stay isolated and upload/start on their owning robots while
   await closeStreams();
 });
 
+test("Stop all works as a panic stop without a fleet mission and reports a rejected STOP as failed", async ({
+  page,
+}) => {
+  const states = [fleetState("api-ugv"), fleetState("ugv-202")]; // armed, no mission
+  const stopped: string[] = [];
+  await stubBackend(page, member, {
+    ownerSubject: "user-test",
+    operatingMode: OperatingMode.MANUAL,
+    armed: true,
+    controls: [5, 6, 7, 8, 9, 10],
+    extraRobots: [
+      {
+        robotId: "ugv-202",
+        displayName: "UGV 202",
+        missionCapable: true,
+        lat: 21.031,
+        lng: 105.851,
+      },
+    ],
+    handlers: {
+      IssueCommand: (body) => {
+        const r = fromBinary(IssueCommandRequestSchema, body);
+        if (r.command.case === "stopMotion") stopped.push(r.robotId);
+        if (r.command.case === "stopMotion" && r.robotId === "ugv-202")
+          return binary(IssueCommandResponseSchema, {
+            command: {
+              commandId: "c-rej",
+              status: CommandStatus.REJECTED,
+              message: "edge refused",
+            },
+          });
+        return undefined;
+      },
+      GetLatestStates: () => binary(GetLatestStatesResponseSchema, { states }),
+      AcquireLease: (body) => {
+        const request = fromBinary(AcquireLeaseRequestSchema, body);
+        return binary(AcquireLeaseResponseSchema, {
+          lease: {
+            leaseId: `lease-${request.robotId}`,
+            robotId: request.robotId,
+            operatorId: "user-test",
+            renewIntervalMs: 30_000,
+          },
+          serverTimeUnixNs: BigInt(Date.now()) * 1_000_000n,
+        });
+      },
+      RenewLease: () => binary(RenewLeaseResponseSchema, {}),
+      ReleaseLease: () => Buffer.alloc(0),
+    },
+  });
+  const closeStreams = await openStreams(page, connectedStreamMessages(states));
+  await login(page, "member1");
+  await page
+    .getByRole("button", { name: "Missions", exact: true })
+    .first()
+    .click();
+  const panel = page.locator(".fleet-missions").first();
+  const stop = panel.getByRole("button", { name: "Stop all", exact: true });
+  await expect(panel.getByText("UGV 202")).toBeVisible();
+  await expect(stop).toBeEnabled();
+  await stop.click();
+  await expect(panel.getByText("Stopped, disarmed, MANUAL")).toHaveCount(1);
+  await expect(
+    panel.getByText(/Rejected: .*STOP failed for ugv-202/),
+  ).toHaveCount(1);
+  expect(stopped.sort()).toEqual(["api-ugv", "ugv-202"]);
+  await closeStreams();
+});
+
 function fleetState(
   robotId: string,
   options: { freshness?: number; missionState?: number } = {},
@@ -324,6 +407,7 @@ function fleetState(
       header: { robotId, sessionId: "fleet-test", sequence: 1n },
       position: { latitudeDeg: 21.03, longitudeDeg: 105.85 },
       positionValid: true,
+      battery: { availability: 1, percent: 80 },
       quality: 3,
       mode: {
         mode: "HOLD",
@@ -503,10 +587,16 @@ test("fleet start skips COMPLETED and shows a blocked robot reason", async ({
   await expect(panel).toContainText("UGV 203");
   await expect(panel).toContainText("Wait for fresh robot telemetry.");
   await panel.getByRole("button", { name: "Start all ready (1)" }).click();
-  await page
-    .getByRole("dialog", { name: "Start all ready missions" })
+  const startDialog = page.getByRole("dialog", {
+    name: "Start all ready missions",
+  });
+  await startDialog
+    .getByRole("checkbox", { name: "Area clear of people" })
+    .check();
+  await startDialog.getByRole("checkbox", { name: "E-stop at hand" }).check();
+  await startDialog
     .getByRole("button", { name: "Start all ready", exact: true })
-    .click();
+    .click({ delay: 1100 });
   await expect(panel).toContainText("Started");
   expect(
     stub.commands
@@ -549,6 +639,10 @@ test("fleet start prepares both robots before starting, retains both leases, and
         setTimeout(() => {
           state.state.mode.armed = true;
         }, 300);
+      } else if (command.case === "stopMotion") {
+        commandOrder.push(`${request.robotId}:stop`);
+      } else if (command.case === "disarm") {
+        commandOrder.push(`${request.robotId}:disarm`);
       } else if (command.case === "missionStart") {
         commandOrder.push(`${request.robotId}:start`);
         preparedAtStart.push(
@@ -607,7 +701,7 @@ test("fleet start prepares both robots before starting, retains both leases, and
     ownerSubject: "user-test",
     operatingMode: OperatingMode.IDLE,
     armed: true,
-    controls: [5, 7, 8, 9, 10],
+    controls: [5, 6, 7, 8, 9, 10],
     extraRobots: [
       {
         robotId: "ugv-202",
@@ -627,10 +721,16 @@ test("fleet start prepares both robots before starting, retains both leases, and
     .click();
   const panel = page.locator(".fleet-missions").first();
   await panel.getByRole("button", { name: "Start all ready (2)" }).click();
-  await page
-    .getByRole("dialog", { name: "Start all ready missions" })
+  const startDialog = page.getByRole("dialog", {
+    name: "Start all ready missions",
+  });
+  await startDialog
+    .getByRole("checkbox", { name: "Area clear of people" })
+    .check();
+  await startDialog.getByRole("checkbox", { name: "E-stop at hand" }).check();
+  await startDialog
     .getByRole("button", { name: "Start all ready", exact: true })
-    .click();
+    .click({ delay: 1100 });
   await expect(panel.getByText("Started")).toHaveCount(2);
 
   const starts = stub.commands.filter(
@@ -661,7 +761,22 @@ test("fleet start prepares both robots before starting, retains both leases, and
     .click();
   await expect.poll(() => releases).toBe(0);
   await panel.getByRole("button", { name: "Stop all", exact: true }).click();
-  await expect(panel.getByText("Stop sent")).toHaveCount(2);
+  await expect(panel.getByText("Stopped, disarmed, MANUAL")).toHaveCount(2);
+  // Every STOP goes out first; then each ground robot is disarmed and set to MANUAL.
+  const tail = commandOrder.slice(commandOrder.lastIndexOf("api-ugv:start"));
+  const stops = tail.filter((c) => c.endsWith(":stop"));
+  expect(stops.length).toBe(2);
+  for (const robotId of ["api-ugv", "ugv-202"]) {
+    const stop = tail.indexOf(`${robotId}:stop`);
+    const disarm = tail.indexOf(`${robotId}:disarm`);
+    const manual = tail.lastIndexOf(`${robotId}:mode:${OperatingMode.MANUAL}`);
+    expect(stop).toBeGreaterThanOrEqual(0);
+    expect(disarm).toBeGreaterThan(stop);
+    expect(manual).toBeGreaterThan(disarm);
+  }
+  expect(Math.max(...stops.map((c) => tail.indexOf(c)))).toBeLessThan(
+    tail.findIndex((c) => c.endsWith(":disarm")),
+  );
   expect(
     stub.commands
       .filter((request) => request.command.case === "stopMotion")

@@ -1,6 +1,7 @@
 "use client";
 // Missions page: place waypoints, Upload (save, validate, publish, upload)
 // and Start, plus saved missions and upload history.
+import { HoldButton } from "@/components/hold-button";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
@@ -50,6 +51,7 @@ import {
 import { CommandStatus } from "@/gen/orgcs/api/v1/control_service_pb";
 import { MissionItemKind } from "@/gen/orgcs/urp/v1/identity_pb";
 import { AltitudeReference } from "@/gen/orgcs/urp/v1/common_pb";
+import { armInMissionMode } from "@/lib/backend/team-actions";
 import { Badge, Modal, downloadJson } from "../ui";
 import { VehicleParameters } from "./parameters";
 import { MissionProgress } from "../mission-progress";
@@ -182,7 +184,14 @@ export function BackendMissionPlanner({
     });
   const stamp = (p: ReturnType<typeof buildPlan>) =>
     JSON.stringify(p, (_, v) => (typeof v === "bigint" ? v.toString() : v));
-  const plan = buildPlan(name, points, kinds, returnHome, altitude);
+  // An unnamed draft is named at upload; the live check must not block on it.
+  const plan = buildPlan(
+    name.trim() || "Route",
+    points,
+    kinds,
+    returnHome,
+    altitude,
+  );
   const fingerprint = stamp(plan);
   const dirty = fingerprint !== saved;
   // Live check of the plan being edited (debounced); a failed call never blocks.
@@ -357,7 +366,7 @@ export function BackendMissionPlanner({
         `${CommandStatus[st]}${r.command?.message ? `: ${r.command.message}` : ""}`,
       );
   }
-  /** Start mission = take control, Mission mode, arm (if allowed remotely), start. */
+  /** Start mission = take control, Manual -> arm -> Mission mode, start. */
   function startMission() {
     setConfirmStart(false);
     void action(
@@ -375,16 +384,10 @@ export function BackendMissionPlanner({
           if (!l) throw new Error("Could not take control of the robot.");
           useBackend.setState({ lease: l });
         }
-        if (!missionMode && has(CommandKind.SET_OPERATING_MODE)) {
-          setStep("Switching to Mission mode…");
-          await command(l.leaseId, {
-            case: "setOperatingMode",
-            value: { mode: OperatingMode.MISSION },
-          });
-        }
-        if (!armed && has(CommandKind.ARM)) {
-          setStep("Arming…");
-          await command(l.leaseId, { case: "arm", value: {} });
+        // manual-v2 arms only in web Manual: Manual -> ARM -> Mission, as the fleet path does.
+        if (!armed || (!missionMode && has(CommandKind.SET_OPERATING_MODE))) {
+          setStep(armed ? "Switching to Mission mode…" : "Arming…");
+          await armInMissionMode(robot.id);
         }
         setStep("Starting…");
         await command(l.leaseId, {
@@ -471,6 +474,17 @@ export function BackendMissionPlanner({
           robotId: robot.id,
           requestId: newRequestId(),
         });
+        if (result.upload?.status === UploadStatus.ACKNOWLEDGED)
+          useBackend.setState((s) => ({
+            // A fresh upload starts a new run: forget an older stop of the same version.
+            dismissedRuns: Object.fromEntries(
+              Object.entries(s.dismissedRuns).filter(([id]) => id !== robot.id),
+            ),
+            sentDrafts: {
+              ...s.sentDrafts,
+              [robot.id]: { key: `${v.missionId}@${v.version}`, live: false },
+            },
+          }));
         setUpload(result.upload);
         await refreshUploads();
         if (result.upload?.status !== UploadStatus.ACKNOWLEDGED)
@@ -551,6 +565,42 @@ export function BackendMissionPlanner({
       clearTimeout(timer);
     };
   }, [api, robot.id, uploadId, uploadMissionId, refreshUploads]);
+  function resetEditor() {
+    setStep("");
+    setMission(undefined);
+    setVersion(undefined);
+    setUpload(undefined);
+    setKinds({});
+    setReturnHome(false);
+    setSaved("");
+  }
+  function newMission() {
+    resetEditor();
+    useGcs.getState().setWaypoints([]);
+    useGcs.getState().setMissionName("");
+    useBackend.setState({ validationIssues: [] });
+  }
+  // The store clears an uploaded draft when its run ends or is stopped: reset the editor too.
+  const sentKey = useBackend((s) => s.sentDrafts[robot.id]);
+  const hadSent = useRef(false);
+  useEffect(() => {
+    if (sentKey) hadSent.current = true;
+    else if (hadSent.current) {
+      hadSent.current = false;
+      resetEditor();
+    }
+  }, [sentKey]);
+  // Editing after the upload makes it an unsent draft again: keep it.
+  useEffect(() => {
+    if (dirty && sentKey) {
+      hadSent.current = false; // a user edit is not a run end: keep the editor state
+      useBackend.setState((s) => {
+        const sentDrafts = { ...s.sentDrafts };
+        delete sentDrafts[robot.id];
+        return { sentDrafts };
+      });
+    }
+  }, [dirty, sentKey, robot.id]);
   const replacePoints = () => {
     if (!robot.positionValid) return;
     useGcs
@@ -651,21 +701,7 @@ export function BackendMissionPlanner({
             <p className="small muted">{tr("No saved missions yet.")}</p>
           )}
           <div className="mission-actions">
-            <button
-              className="button"
-              disabled={busy}
-              onClick={() => {
-                setMission(undefined);
-                setVersion(undefined);
-                setUpload(undefined);
-                setKinds({});
-                setReturnHome(false);
-                useGcs.getState().setWaypoints([]);
-                useGcs.getState().setMissionName("");
-                useBackend.setState({ validationIssues: [] });
-                setSaved("");
-              }}
-            >
+            <button className="button" disabled={busy} onClick={newMission}>
               <Plus size={13} />
               {tr("New mission")}
             </button>
@@ -1127,10 +1163,10 @@ export function BackendMissionPlanner({
             <button className="button" onClick={() => setConfirmStart(false)}>
               {tr("Cancel")}
             </button>
-            <button className="button primary" onClick={startMission}>
+            <HoldButton onConfirm={() => void startMission()}>
               <Play size={13} />
               {tr("Start")}
-            </button>
+            </HoldButton>
           </div>
         </Modal>
       )}

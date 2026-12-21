@@ -9,8 +9,12 @@ export type NavSource =
 
 type NavHealth = { adapters: { name: string; message?: string }[] };
 
-export function parseNavSource(health?: NavHealth | null): NavSource | undefined {
-  const message = health?.adapters.find((a) => a.name === "nav_source")?.message;
+export function parseNavSource(
+  health?: NavHealth | null,
+): NavSource | undefined {
+  const message = health?.adapters.find(
+    (a) => a.name === "nav_source",
+  )?.message;
   if (message === undefined) return undefined;
   if (
     message === "gps" ||

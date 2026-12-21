@@ -14,18 +14,28 @@ import { apiError } from "@/lib/backend/api";
 import { useI18n } from "@/lib/i18n";
 import { Badge } from "../ui";
 import { toast } from "@/lib/toast";
+import { useLinkAge } from "@/lib/backend/link-age";
+import { linkLevel } from "@/lib/backend/link-quality";
+import { setVideoRate } from "@/lib/backend/video-rate";
+import { registerLiveVideo } from "@/lib/backend/detection-thumb";
 export function BackendCamera({
   robotId,
   dragHandleProps,
+  thumb = false,
 }: {
   robotId: string;
   dragHandleProps?: HTMLAttributes<HTMLDivElement>;
+  /** GUI review S: a small tile in the camera strip: lowest quality, no controls. */
+  thumb?: boolean;
 }) {
   const tr = useI18n();
   const api = useBackend((s) => s.api);
   const principal = useBackend((s) => s.principal);
   const robot = useBackend((s) => s.registry[robotId]);
   const configuration = useBackend((s) => s.gcsConfigurations[robotId]);
+  const offline = useBackend(
+    (s) => s.robots.find((r) => r.id === robotId)?.freshness === "OFFLINE",
+  );
   const cameraCapabilityCount = robot?.capabilities?.cameras.length ?? 0;
   const preferred = gcsPreferences(robot, configuration).preferredCameraId;
   const [listing, setListing] = useState<{
@@ -45,6 +55,16 @@ export function BackendCamera({
   const [status, setStatus] = useState("Waiting for camera");
   const [error, setError] = useState("");
   const video = useRef<HTMLVideoElement>(null);
+  // GUI review Q: ask the server for the low video layer on a weak link (delay 2 s or more) and
+  // for thumbnails, the high layer otherwise. adaptiveStream also follows the element size.
+  const { ageMs, freshness } = useLinkAge(robotId);
+  const lowQuality = thumb || linkLevel(ageMs, freshness) >= 1;
+  const quality = useRef<(low: boolean) => void>(undefined);
+  const wantLow = useRef(lowQuality);
+  useEffect(() => {
+    wantLow.current = lowQuality;
+    quality.current?.(lowQuality);
+  }, [lowQuality]);
   const lastToastError = useRef("");
   const reportError = useCallback(
     (error: unknown) => {
@@ -94,11 +114,16 @@ export function BackendCamera({
     };
   }, [api, robotId, principal, cameraCapabilityCount, reportError]);
   useEffect(() => {
+    if (!video.current) return;
+    return registerLiveVideo(robotId, video.current);
+  }, [robotId]);
+  useEffect(() => {
     if (!api || !camera || !video.current) return;
     let cancelled = false;
     let room: import("livekit-client").Room | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let frameId: number | undefined;
+    let rate: ReturnType<typeof setInterval> | undefined;
     let lastFrame = 0;
     const controller = new AbortController();
     const element = video.current;
@@ -123,13 +148,37 @@ export function BackendCamera({
         if (cancelled) return;
         await room?.disconnect();
         if (cancelled) return;
-        room = new Room({ adaptiveStream: true });
+        room = new Room({ adaptiveStream: true, dynacast: true });
+        const { VideoQuality } = await import("livekit-client");
         room.on(
           RoomEvent.TrackSubscribed,
-          (track, _publication, participant) => {
+          (track, publication, participant) => {
             if (cancelled || participant.identity !== session.publisherIdentity)
               return;
             if (track.kind === Track.Kind.Video) {
+              quality.current = (low) =>
+                publication.setVideoQuality(
+                  low ? VideoQuality.LOW : VideoQuality.HIGH,
+                );
+              quality.current(wantLow.current);
+              let bytes = 0;
+              let at = 0;
+              rate = setInterval(() => {
+                void (track as import("livekit-client").RemoteVideoTrack)
+                  .getReceiverStats()
+                  .then((st) => {
+                    if (cancelled || !st?.bytesReceived) return;
+                    const now = performance.now();
+                    if (at)
+                      setVideoRate(
+                        robotId,
+                        ((st.bytesReceived - bytes) * 8) / (now - at),
+                      );
+                    bytes = st.bytesReceived;
+                    at = now;
+                  })
+                  .catch(() => {});
+              }, 2000);
               track.attach(element);
               void element.play().catch(() => setStatus("Playback blocked"));
             }
@@ -141,6 +190,8 @@ export function BackendCamera({
           setStatus("Disconnected");
         });
         room.on(RoomEvent.TrackUnsubscribed, (track) => {
+          clearInterval(rate);
+          setVideoRate(robotId, undefined);
           track.detach(element);
           lastFrame = 0;
           setStatus("Waiting for camera");
@@ -183,11 +234,45 @@ export function BackendCamera({
       controller.abort();
       clearTimeout(timer);
       clearInterval(watch);
+      clearInterval(rate);
+      setVideoRate(robotId, undefined);
+      quality.current = undefined;
       if (frameId !== undefined) element.cancelVideoFrameCallback(frameId);
       void room?.disconnect();
       element.srcObject = null;
     };
   }, [api, robotId, camera, reportError]);
+  // Why the picture is black (GUI review K).
+  const reason = offline
+    ? tr("Robot offline")
+    : !cameraCapabilityCount
+      ? tr("No camera fitted on this robot")
+      : error
+        ? `${tr("No stream")}: ${error}`
+        : status === "LIVE"
+          ? ""
+          : status === "FROZEN"
+            ? tr("Stream frozen")
+            : status === "Disconnected"
+              ? tr("No stream")
+              : tr("Connecting…");
+  if (thumb)
+    return (
+      <div className="empty-stage camera-thumb-stage">
+        <video
+          ref={video}
+          autoPlay
+          muted
+          playsInline
+          aria-label={tr("Robot camera")}
+        />
+        {reason && (
+          <div className="empty-overlay" role="status">
+            {reason}
+          </div>
+        )}
+      </div>
+    );
   return (
     <section className="camera-panel backend-camera">
       <div
@@ -218,13 +303,20 @@ export function BackendCamera({
           </option>
         ))}
       </select>
-      <video
-        ref={video}
-        autoPlay
-        muted
-        playsInline
-        aria-label={tr("Robot camera")}
-      />
+      <div className="empty-stage">
+        <video
+          ref={video}
+          autoPlay
+          muted
+          playsInline
+          aria-label={tr("Robot camera")}
+        />
+        {reason && (
+          <div className="empty-overlay" role="status">
+            {reason}
+          </div>
+        )}
+      </div>
       {!cameras.length && (
         <div className="inline-notice">
           <VideoOff size={15} />

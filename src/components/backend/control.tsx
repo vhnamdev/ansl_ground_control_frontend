@@ -1,24 +1,17 @@
 "use client";
 // Control panel: lease, STOP, hold, arm/mode commands and dead-man teleop buttons.
+import { useViewMode } from "@/lib/view-mode";
+import { HoldButton } from "@/components/hold-button";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import {
-  ArrowUp,
-  ArrowDown,
-  RotateCcw,
-  RotateCw,
-  ShieldCheck,
-  Square,
-  LockKeyhole,
-  ArrowUpFromLine,
-  ArrowDownToLine,
-} from "lucide-react";
+import { ShieldCheck, Square, LockKeyhole } from "lucide-react";
 import {
   useBackend,
   usePermission,
   canDriveRobot,
   newRequestId,
+  dismissRuns,
 } from "@/lib/backend/store";
 import { apiError } from "@/lib/backend/api";
 import { Code, ConnectError } from "@connectrpc/connect";
@@ -29,7 +22,6 @@ import {
   commandKinds,
   supportsCommand,
 } from "@/lib/robot-contract";
-import { constrainManualVelocity } from "@/lib/manual-input";
 import { Frame } from "@/gen/orgcs/urp/v1/common_pb";
 import { CommandKind } from "@/gen/orgcs/urp/v1/identity_pb";
 import {
@@ -40,6 +32,7 @@ import { useI18n } from "@/lib/i18n";
 import { Badge, Modal } from "../ui";
 import { ModeBar } from "./mode-bar";
 import { TeleopPanel } from "./teleop-panel";
+import { DrivePad } from "./drive-pad";
 import { MissionRunControls } from "./mission-run-controls";
 import { toast } from "@/lib/toast";
 export function BackendControl({
@@ -63,6 +56,7 @@ export function BackendControl({
   const principal = useBackend((s) => s.principal);
   const connected = useBackend((s) => s.connected); // Recompute the shared safety gate on stream changes.
   const commands = useBackend((s) => s.commands);
+  const commander = useViewMode()[0] === "commander";
   const canLease = usePermission("control.lease");
   const canCommand = usePermission("control.command");
   const canStop = usePermission("control.stop");
@@ -73,7 +67,6 @@ export function BackendControl({
   >(null);
   const [altitude, setAltitude] = useState(10);
   const [mode, setMode] = useState("");
-  const [driving, setDriving] = useState(false);
   const velocity = commandCapability(raw, CommandKind.VELOCITY_SETPOINT);
   const owned =
     !!lease &&
@@ -110,12 +103,10 @@ export function BackendControl({
   useEffect(() => {
     const stop = () => {
       currentTeleop()?.interrupt();
-      setDriving(false);
     };
     window.addEventListener("blur", stop);
     const stopPointer = () => {
       currentTeleop()?.stopInput("pointer");
-      setDriving(false);
     };
     window.addEventListener("pointerup", stopPointer);
     window.addEventListener("pointercancel", stopPointer);
@@ -243,6 +234,7 @@ export function BackendControl({
           }),
         });
       else await operation;
+      if (command.case === "stopMotion") dismissRuns([robotId]);
       if (command.case !== "arm")
         toast.success(
           command.case === "stopMotion"
@@ -263,23 +255,8 @@ export function BackendControl({
       setConfirm(null);
     }
   }
-  const drive = (
-    event: React.PointerEvent<HTMLButtonElement>,
-    vector: { x?: number; yaw?: number; z?: number },
-  ) => {
-    event.preventDefault();
-    if (!teleopSafe(robotId) || !velocity) return;
-    session.current?.selectInput("pointer");
-    event.currentTarget.setPointerCapture(event.pointerId);
-    session.current?.start(
-      velocity,
-      constrainManualVelocity(velocity.limits!, vector),
-    );
-    setDriving(true);
-  };
   const stop = () => {
     session.current?.interrupt();
-    setDriving(false);
   };
   const networkStop = (
     <div className="network-stop-block">
@@ -554,6 +531,7 @@ export function BackendControl({
             </p>
           )}
           {active &&
+            !commander &&
             canDrive &&
             owned &&
             canCommand &&
@@ -572,144 +550,9 @@ export function BackendControl({
           {missionControls && (
             <MissionRunControls key={robotId} robotId={robotId} />
           )}
-          {canCommand && velocity && (
+          {canCommand && velocity && !commander && (
             <>
-              <div className={`drive-pad ${driving ? "driving" : ""}`}>
-                <button
-                  className="button"
-                  aria-label={tr("Hold to move forward")}
-                  disabled={!permitted}
-                  onPointerDown={(e) =>
-                    drive(e, {
-                      x: Math.min(0.25, velocity.limits?.maxLinearXMps ?? 0),
-                    })
-                  }
-                  onPointerUp={() => session.current?.stopInput("pointer")}
-                  onPointerCancel={() => session.current?.stopInput("pointer")}
-                  onLostPointerCapture={() =>
-                    session.current?.stopInput("pointer")
-                  }
-                >
-                  <ArrowUp size={18} />
-                </button>
-                <button
-                  className="button"
-                  aria-label={tr(
-                    velocity.limits?.minTurnRadiusM
-                      ? "Hold to curve left"
-                      : "Hold to turn left",
-                  )}
-                  disabled={!permitted}
-                  onPointerDown={(e) =>
-                    drive(e, {
-                      x: velocity.limits?.minTurnRadiusM ? 0.15 : 0,
-                      yaw: Math.min(
-                        0.3,
-                        velocity.limits?.maxAngularZRadps ?? 0,
-                      ),
-                    })
-                  }
-                  onPointerUp={() => session.current?.stopInput("pointer")}
-                  onPointerCancel={() => session.current?.stopInput("pointer")}
-                  onLostPointerCapture={() =>
-                    session.current?.stopInput("pointer")
-                  }
-                >
-                  <RotateCcw size={18} />
-                </button>
-                <Badge tone={permitted ? "green" : "muted"}>
-                  {tr("DEAD-MAN")}
-                </Badge>
-                <button
-                  className="button"
-                  aria-label={tr(
-                    velocity.limits?.minTurnRadiusM
-                      ? "Hold to curve right"
-                      : "Hold to turn right",
-                  )}
-                  disabled={!permitted}
-                  onPointerDown={(e) =>
-                    drive(e, {
-                      x: velocity.limits?.minTurnRadiusM ? 0.15 : 0,
-                      yaw: -Math.min(
-                        0.3,
-                        velocity.limits?.maxAngularZRadps ?? 0,
-                      ),
-                    })
-                  }
-                  onPointerUp={() => session.current?.stopInput("pointer")}
-                  onPointerCancel={() => session.current?.stopInput("pointer")}
-                  onLostPointerCapture={() =>
-                    session.current?.stopInput("pointer")
-                  }
-                >
-                  <RotateCw size={18} />
-                </button>
-                <button
-                  className="button"
-                  aria-label={tr("Hold to move backward")}
-                  disabled={!permitted || velocity.limits?.forwardOnly}
-                  onPointerDown={(e) =>
-                    drive(e, {
-                      x: -Math.min(0.25, velocity.limits?.maxLinearXMps ?? 0),
-                    })
-                  }
-                  onPointerUp={() => session.current?.stopInput("pointer")}
-                  onPointerCancel={() => session.current?.stopInput("pointer")}
-                  onLostPointerCapture={() =>
-                    session.current?.stopInput("pointer")
-                  }
-                >
-                  <ArrowDown size={18} />
-                </button>
-              </div>
-              {!!velocity.limits?.maxLinearZMps && (
-                <div className="command-buttons">
-                  <button
-                    className="button"
-                    disabled={!permitted}
-                    onPointerDown={(e) =>
-                      drive(e, {
-                        z: Math.min(0.2, velocity.limits!.maxLinearZMps),
-                      })
-                    }
-                    onPointerUp={() => session.current?.stopInput("pointer")}
-                    onPointerCancel={() =>
-                      session.current?.stopInput("pointer")
-                    }
-                    onLostPointerCapture={() =>
-                      session.current?.stopInput("pointer")
-                    }
-                  >
-                    <ArrowUpFromLine size={14} />
-                    {tr("Hold to ascend")}
-                  </button>
-                  <button
-                    className="button"
-                    disabled={!permitted}
-                    onPointerDown={(e) =>
-                      drive(e, {
-                        z: -Math.min(0.2, velocity.limits!.maxLinearZMps),
-                      })
-                    }
-                    onPointerUp={() => session.current?.stopInput("pointer")}
-                    onPointerCancel={() =>
-                      session.current?.stopInput("pointer")
-                    }
-                    onLostPointerCapture={() =>
-                      session.current?.stopInput("pointer")
-                    }
-                  >
-                    <ArrowDownToLine size={14} />
-                    {tr("Hold to descend")}
-                  </button>
-                </div>
-              )}
-              <p className="small muted">
-                {tr(
-                  "Hold a direction to send fresh setpoints at 10 Hz. Release, blur or hide this tab to stop sending.",
-                )}
-              </p>
+              <DrivePad robotId={robotId} />
             </>
           )}
         </div>
@@ -769,6 +612,10 @@ export function BackendControl({
                   : tr("Change robot mode?")}
             {confirm === "setMode" ? ` ${mode}` : ""}
           </p>
+          <p className="small muted">
+            {tr("Robots that will move")}:{" "}
+            <strong>{raw?.displayName || robotId}</strong>
+          </p>
           {confirm === "takeoff" && (
             <label className="field-label">
               {tr("Altitude (m)")}
@@ -785,10 +632,9 @@ export function BackendControl({
             <button className="button" onClick={() => setConfirm(null)}>
               {tr("Cancel")}
             </button>
-            <button
-              className="button primary"
+            <HoldButton
               disabled={busy || !owned}
-              onClick={() =>
+              onConfirm={() =>
                 void issue(
                   confirm === "arm"
                     ? { case: "arm", value: {} }
@@ -805,7 +651,7 @@ export function BackendControl({
               }
             >
               {tr("Confirm")}
-            </button>
+            </HoldButton>
           </div>
         </Modal>
       )}

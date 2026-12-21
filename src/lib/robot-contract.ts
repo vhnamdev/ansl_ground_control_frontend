@@ -147,6 +147,7 @@ export const commandKinds: Readonly<Record<string, CommandKind>> = {
   compassCalibration: CommandKind.COMPASS_CALIBRATION,
   setFrameAlignment: CommandKind.SET_FRAME_ALIGNMENT,
   resetLocalMap: CommandKind.RESET_LOCAL_MAP,
+  navTask: CommandKind.NAV_TASK,
 };
 
 export function missionItemKinds(robot?: Robot) {

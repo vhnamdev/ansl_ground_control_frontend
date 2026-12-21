@@ -9,18 +9,8 @@ import {
   useRef,
 } from "react";
 import { createPortal } from "react-dom";
-import {
-  CarFront,
-  Ship,
-  Plane,
-  Bot,
-  Battery,
-  Signal,
-  Check,
-  AlertTriangle,
-  Info,
-  X,
-} from "lucide-react";
+import { Battery, Signal, Check, AlertTriangle, Info, X } from "lucide-react";
+import { VehicleGlyph } from "./vehicle-glyph";
 import type { Robot, VehicleType, EventEntry } from "@/lib/fleet";
 
 /** Floating map panels must not clip command confirmations or fleet dialogs. */
@@ -33,15 +23,7 @@ export function VehicleIcon({
   type: VehicleType;
   size?: number;
 }) {
-  const Icon =
-    type === "UGV"
-      ? CarFront
-      : type === "USV"
-        ? Ship
-        : type === "UAV"
-          ? Plane
-          : Bot;
-  return <Icon size={size} />;
+  return <VehicleGlyph type={type} size={size} />;
 }
 export function Badge({
   children,

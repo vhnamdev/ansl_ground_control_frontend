@@ -3,11 +3,13 @@ import { test, expect, type Page } from "@playwright/test";
 // Spec 2026-11-21-ui-redesign: light = clean lab (A), dark = navy (B);
 // readable type; status colors are not the brand color.
 
-test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() =>
-    sessionStorage.setItem("ansl-mock-chosen", "1"),
-  );
-});
+/** Open the app signed out and dismiss the sign-in dialog (there is no demo data). */
+const home = async (page: Page) => {
+  await page.goto("/");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+};
 
 const bg = (page: Page) =>
   page.evaluate(() => getComputedStyle(document.body).backgroundColor);
@@ -39,7 +41,7 @@ const tinyText = (page: Page, min: number) =>
 test.describe("light mode follows the OS on first visit", () => {
   test.use({ colorScheme: "light" });
   test("clean light lab palette", async ({ page }) => {
-    await page.goto("/");
+    await home(page);
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
     expect(await bg(page)).toBe("rgb(245, 247, 250)");
   });
@@ -50,7 +52,7 @@ test.describe("dark mode follows the OS on first visit", () => {
   test("navy dark palette, toggle switches to light and is remembered", async ({
     page,
   }) => {
-    await page.goto("/");
+    await home(page);
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     expect(await bg(page)).toBe("rgb(11, 18, 32)");
     await page.getByRole("button", { name: "Switch to light mode" }).click();
@@ -64,10 +66,10 @@ test("no visible text smaller than 11 px on the main screens", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/");
+  await home(page);
   for (const section of [
     "Overview",
-    "Live operations",
+    "Single robot",
     "Missions",
     "Robots",
     "Alerts & audit",
@@ -84,7 +86,7 @@ test("no visible text smaller than 11 px on the main screens", async ({
 test("online status is green, the primary action is the brand blue", async ({
   page,
 }) => {
-  await page.goto("/");
+  await home(page);
   const online = await page
     .locator(".dot.green")
     .first()

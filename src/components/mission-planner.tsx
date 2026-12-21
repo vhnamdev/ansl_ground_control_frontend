@@ -15,15 +15,9 @@ import {
   Square,
   ShieldCheck,
   Plus,
-  RotateCcw,
 } from "lucide-react";
 import { useGcs } from "@/lib/store";
-import {
-  routeDistance,
-  validateMission,
-  initialWaypoints,
-  type Waypoint,
-} from "@/lib/fleet";
+import { routeDistance, validateMission, type Waypoint } from "@/lib/fleet";
 import { Badge, downloadJson } from "./ui";
 export function MissionPlanner({ notify }: { notify: (s: string) => void }) {
   const tr = useI18n();
@@ -125,15 +119,6 @@ export function MissionPlanner({ notify }: { notify: (s: string) => void }) {
             }}
           >
             <Undo2 size={14} />
-          </button>
-          <button
-            className="icon-button"
-            title={tr("Reset default route")}
-            aria-label={tr("Reset default route")}
-            disabled={locked}
-            onClick={() => edit(initialWaypoints)}
-          >
-            <RotateCcw size={14} />
           </button>
         </div>
       </div>

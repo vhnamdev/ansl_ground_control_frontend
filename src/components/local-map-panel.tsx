@@ -7,6 +7,13 @@ import type { LocalMap2D } from "@/gen/orgcs/urp/v1/sensor_pb";
 import { useBackend } from "@/lib/backend/store";
 import { subscribeLocalMap } from "@/lib/backend/local-map-feed";
 import { useI18n } from "@/lib/i18n";
+import { useTeam } from "@/lib/team-store";
+import {
+  currentNavProgress,
+  onboardPath,
+  homeMarker,
+  parseOnboardNav,
+} from "@/lib/onboard-nav";
 import {
   STALE_MS,
   cellsToRgba,
@@ -45,6 +52,10 @@ export function LocalMapPanel({
 }) {
   const tr = useI18n();
   const api = useBackend((state) => state.api);
+  const progress = useBackend((s) => s.snapshots[robotId]?.state?.navProgress);
+  const health = useBackend((s) => s.health[robotId]?.health);
+  const onboard = useTeam((s) => s.onboard?.[robotId]);
+  const exploring = useTeam((s) => s.explore?.running);
   const canvas = useRef<HTMLCanvasElement>(null);
   const bitmap = useRef<{ grid: Grid; key: string; canvas: HTMLCanvasElement }>(
     undefined,
@@ -146,9 +157,26 @@ export function LocalMapPanel({
     return follow && pose && base ? { ...base, cx: pose.x, cy: pose.y } : base;
   }, [grid, pose, manual, follow, size, ready]);
 
+  const home = useMemo(
+    () => homeMarker(progress, grid?.map.slamSession),
+    [progress, grid],
+  );
+
   const hasFrame = arrivedMs > 0;
   const fresh = hasFrame && now - arrivedMs < STALE_MS;
   const ageS = hasFrame ? Math.max(0, now - arrivedMs) / 1000 : 0;
+  const navPath = useMemo(
+    () =>
+      parseOnboardNav(health).status === "ok" &&
+      !onboard?.finished &&
+      (!onboard || exploring)
+        ? onboardPath(
+            currentNavProgress(progress, onboard?.taskId),
+            grid?.map.slamSession,
+          )
+        : [],
+    [health, progress, onboard, exploring, grid],
+  );
 
   useEffect(() => {
     const element = canvas.current;
@@ -250,6 +278,43 @@ export function LocalMapPanel({
     }
     ctx.globalAlpha = 1;
 
+    // Planned onboard path is in this robot's own SLAM frame, just like its local grid.
+    if (navPath.length > 1) {
+      ctx.save();
+      ctx.strokeStyle = token("--slam-robot");
+      ctx.lineWidth = 3;
+      ctx.setLineDash([7, 4]);
+      ctx.beginPath();
+      navPath.forEach((point, i) => {
+        const p = worldToScreen(view, size, point.x, point.y);
+        if (i === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      });
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Recorded home: house glyph in the robot colour, same SLAM session only.
+    if (home) {
+      const h = worldToScreen(view, size, home.x, home.y);
+      ctx.save();
+      ctx.fillStyle = token("--slam-robot");
+      ctx.strokeStyle = token("--slam-bg");
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(h.x, h.y - 10);
+      ctx.lineTo(h.x + 9, h.y - 2);
+      ctx.lineTo(h.x + 6, h.y - 2);
+      ctx.lineTo(h.x + 6, h.y + 7);
+      ctx.lineTo(h.x - 6, h.y + 7);
+      ctx.lineTo(h.x - 6, h.y - 2);
+      ctx.lineTo(h.x - 9, h.y - 2);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.fill();
+      ctx.restore();
+    }
+
     // Robot arrow, dimmed when the stream is stale.
     if (pose) {
       const p = worldToScreen(view, size, pose.x, pose.y);
@@ -286,7 +351,7 @@ export function LocalMapPanel({
     ctx.lineTo(12 + barPx, size.height - 10);
     ctx.stroke();
     ctx.fillText(`${bar} m`, 12, size.height - 22);
-  }, [view, grid, pose, trail, fresh, size, ready, theme]);
+  }, [view, grid, pose, trail, fresh, size, ready, theme, navPath, home]);
 
   useEffect(() => {
     const element = canvas.current;
@@ -345,6 +410,7 @@ export function LocalMapPanel({
         <Badge tone={fresh ? "green" : "muted"}>
           {tr(fresh ? "LIVE" : hasFrame ? "Stale" : "No data")}
         </Badge>
+        {navPath.length > 1 && <Badge tone="muted">{tr("Onboard path")}</Badge>}
         <span className="slam-stats" data-testid="slam-stats">
           {grid
             ? `${mapW.toFixed(1)}×${mapH.toFixed(1)} m · ${grid.map.resolutionM.toFixed(2)} m/${tr("cell")} · ${tr("seq")} ${grid.map.mapSeq} · ${ageS.toFixed(1)} s`

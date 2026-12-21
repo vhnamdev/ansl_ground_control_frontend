@@ -123,11 +123,11 @@ test("backend navigation through Missions and expanded Control has no render loo
 
     await page.getByRole("button", { name: "Missions", exact: true }).click();
     await expect(
-      page.getByRole("heading", { name: "Mission planning", exact: true }),
+      page.locator(".map-section-header").getByText("Mission canvas"),
     ).toBeVisible();
 
     await page
-      .getByRole("button", { name: "Live operations", exact: true })
+      .getByRole("button", { name: "Single robot", exact: true })
       .click();
     await page
       .getByRole("button", { name: "Fullscreen map", exact: true })
@@ -321,7 +321,7 @@ test("expanded map fills the viewport and keeps draggable overlays apart and per
     );
     await page.mouse.down();
     await page.mouse.move(
-      handleBox.x + handleBox.width / 2 + 120,
+      handleBox.x + handleBox.width / 2 + 600,
       handleBox.y + 60,
       { steps: 5 },
     );

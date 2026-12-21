@@ -23,6 +23,7 @@ import type {
 import { DataQuality } from "@/gen/orgcs/urp/v1/common_pb";
 import { createApi, type BackendApi, apiError } from "./api";
 import { useGcs } from "../store";
+import { dropTeamRoutes } from "../team-store";
 import type { Robot } from "../fleet";
 import { telemetryNumber, hasKnownQuality } from "../telemetry-values";
 import { supportsMissions } from "../robot-contract";
@@ -40,6 +41,7 @@ import type {
   ValidationIssue,
 } from "@/gen/orgcs/api/v1/mission_service_pb";
 import type { MissionItemKind } from "@/gen/orgcs/urp/v1/identity_pb";
+import { MissionRunState } from "@/gen/orgcs/urp/v1/mission_pb";
 export const defaultApiUrl =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
 import type { ManualSource } from "../manual-input";
@@ -81,6 +83,10 @@ export type BackendState = {
   home: Record<string, [number, number]>;
   /** Published mission versions robots report running, by "missionId@version". */
   missionPlans: Record<string, MissionVersion>;
+  /** Per robot: the run ("missionId@version") the operator stopped; its waypoints stay off the map. */
+  dismissedRuns: Record<string, string>;
+  /** Per robot: the run the Missions draft was uploaded as; the draft is cleared when that run ends. */
+  sentDrafts: Record<string, { key: string; live: boolean }>;
   /** Mission editor workflow state, isolated by robot across selection changes. */
   missionEditors: Record<
     string,
@@ -126,12 +132,61 @@ export const useBackend = create<BackendState>(() => ({
   trail: {},
   home: {},
   missionPlans: {},
+  dismissedRuns: {},
+  sentDrafts: {},
   missionEditors: {},
   history: {},
   sessionExpired: false,
   gcsConfigurations: {},
   mergedAlignments: {},
 }));
+export const runKey = (m?: { missionId: string; version: number }) =>
+  m?.missionId ? `${m.missionId}@${m.version}` : "";
+/** Operator STOP: the robots' current runs leave the map (the driven trail stays). */
+export function dismissRuns(ids: string[]) {
+  useBackend.setState((s) => {
+    const dismissedRuns = { ...s.dismissedRuns };
+    for (const id of ids) {
+      const key = runKey(s.snapshots[id]?.state?.mission);
+      if (key) dismissedRuns[id] = key;
+    }
+    return { dismissedRuns };
+  });
+  clearEndedDrafts();
+}
+/** An uploaded Missions draft whose run finished or was stopped is cleared; unsent drafts stay.
+ *  Only once the robot has reported that run live (UPLOADED/ACTIVE/PAUSED): an older snapshot of a
+ *  same-version run (stale COMPLETED) must not wipe a fresh upload. */
+export function clearEndedDrafts() {
+  const b = useBackend.getState();
+  const ended = Object.entries(b.sentDrafts).filter(([id, { key, live }]) => {
+    const m = b.snapshots[id]?.state?.mission;
+    return (
+      live &&
+      (b.dismissedRuns[id] === key ||
+        (runKey(m) === key &&
+          (m!.state === MissionRunState.COMPLETED ||
+            m!.state === MissionRunState.ABORTED)))
+    );
+  });
+  if (!ended.length) return;
+  const sentDrafts = { ...b.sentDrafts };
+  const missionEditors = { ...b.missionEditors };
+  const gcs = useGcs.getState();
+  const missionDrafts = { ...gcs.missionDrafts };
+  for (const [id] of ended) {
+    delete sentDrafts[id];
+    delete missionEditors[id];
+    delete missionDrafts[id];
+  }
+  useBackend.setState({ sentDrafts, missionEditors });
+  useGcs.setState({ missionDrafts });
+  if (ended.some(([id]) => id === gcs.selectedId)) {
+    useGcs.setState({ missionState: "draft" });
+    gcs.setWaypoints([]);
+    gcs.setMissionName("");
+  }
+}
 /** Positions kept per robot (all robots are drawn). */
 const TRAIL_MAX = 600;
 /** Backend robots minus simulated ones unless the viewer shows them. */
@@ -193,6 +248,7 @@ export function projectRobot(
   raw: ApiRobot,
   snapshot?: StateSnapshot,
   principal: Principal | null = useBackend.getState().principal,
+  order?: readonly string[],
 ): Robot {
   const s = snapshot?.state;
   const known = hasKnownQuality(s?.quality);
@@ -248,18 +304,73 @@ export function projectRobot(
     ageMs: snapshot ? Number(snapshot.ageMs) : undefined,
     speed: telemetryNumber(s?.groundSpeedMps, s?.quality),
     heading: telemetryNumber(s?.headingDeg, s?.quality) ?? 0,
+    headingKnown: telemetryNumber(s?.headingDeg, s?.quality) !== undefined,
     camera: !!raw.capabilities?.cameras.length,
     mission: supportsMissions(raw),
     lastSeen: snapshot ? `${snapshot.ageMs} ms` : "Not connected",
-    color: robotColor(raw.robotId),
+    color: robotColor(raw.robotId, order),
   };
 }
+// Last projection per robot: unchanged inputs keep the same Robot object so selectors bail out.
+const projections = new Map<
+  string,
+  {
+    raw: ApiRobot;
+    snapshot?: StateSnapshot;
+    principal: Principal | null;
+    robot: Robot;
+  }
+>();
 export function rebuild() {
-  useBackend.setState((s) => ({
-    robots: Object.values(s.registry).map((r) =>
-      projectRobot(r, s.snapshots[r.robotId]),
-    ),
-  }));
+  const s = useBackend.getState();
+  const order = Object.keys(s.registry);
+  const robots = Object.values(s.registry).map((r) => {
+    const snapshot = s.snapshots[r.robotId];
+    const hit = projections.get(r.robotId);
+    if (
+      hit &&
+      hit.raw === r &&
+      hit.snapshot === snapshot &&
+      hit.principal === s.principal &&
+      hit.robot.color === robotColor(r.robotId, order)
+    )
+      return hit.robot;
+    const robot = projectRobot(r, snapshot, s.principal, order);
+    projections.set(r.robotId, {
+      raw: r,
+      snapshot,
+      principal: s.principal,
+      robot,
+    });
+    return robot;
+  });
+  if (
+    robots.length === s.robots.length &&
+    robots.every((r, i) => r === s.robots[i])
+  )
+    return;
+  useBackend.setState({ robots });
+}
+/** Ages snapshots by receipt time; writes state (and re-projects) only if a freshness value changed. */
+export function ageSnapshots(now: number) {
+  const { snapshots, arrivals } = useBackend.getState();
+  let next: typeof snapshots | undefined;
+  for (const [id, snapshot] of Object.entries(snapshots)) {
+    const age =
+      Number(snapshot.ageMs) + Math.max(0, now - (arrivals[id] ?? now));
+    const freshness =
+      age >= 10000
+        ? Freshness.OFFLINE
+        : age >= 2000 && snapshot.freshness === Freshness.FRESH
+          ? Freshness.STALE
+          : snapshot.freshness;
+    if (freshness === snapshot.freshness) continue;
+    next ??= { ...snapshots };
+    next[id] = { ...snapshot, freshness };
+  }
+  if (!next) return;
+  useBackend.setState({ snapshots: next });
+  rebuild();
 }
 export function putRobot(robot: ApiRobot) {
   useBackend.setState((s) => ({
@@ -268,6 +379,8 @@ export function putRobot(robot: ApiRobot) {
   rebuild();
 }
 export function putSnapshot(snapshot: StateSnapshot) {
+  const previousMission =
+    useBackend.getState().snapshots[snapshot.robotId]?.state?.mission;
   const previous =
     useBackend.getState().snapshots[snapshot.robotId]?.state?.header;
   const next = snapshot.state?.header;
@@ -284,6 +397,35 @@ export function putSnapshot(snapshot: StateSnapshot) {
       snapshots: { ...s.snapshots, [snapshot.robotId]: snapshot },
       arrivals: { ...s.arrivals, [snapshot.robotId]: performance.now() },
     };
+    // A run newly reported UPLOADED is a new upload (the ACK also clears the stop); a repeated
+    // UPLOADED snapshot of a run the operator stopped must not bring it back.
+    if (
+      s.dismissedRuns[snapshot.robotId] &&
+      state?.mission?.state === MissionRunState.UPLOADED &&
+      !(
+        previousMission?.state === MissionRunState.UPLOADED &&
+        runKey(previousMission) === runKey(state.mission)
+      )
+    ) {
+      next.dismissedRuns = { ...s.dismissedRuns };
+      delete next.dismissedRuns[snapshot.robotId];
+    }
+    const sent = s.sentDrafts[snapshot.robotId];
+    const run = state?.mission;
+    if (
+      sent &&
+      !sent.live &&
+      runKey(run) === sent.key &&
+      [
+        MissionRunState.UPLOADED,
+        MissionRunState.ACTIVE,
+        MissionRunState.PAUSED,
+      ].includes(run!.state)
+    )
+      next.sentDrafts = {
+        ...s.sentDrafts,
+        [snapshot.robotId]: { ...sent, live: true },
+      };
     // Extend every robot's trail; remember its first fix as home.
     const trail = s.trail[snapshot.robotId] ?? [];
     const disarmed =
@@ -311,6 +453,19 @@ export function putSnapshot(snapshot: StateSnapshot) {
     }
     return next;
   });
+  clearEndedDrafts();
+  const done = (m?: { state: MissionRunState }) =>
+    m?.state === MissionRunState.COMPLETED ||
+    m?.state === MissionRunState.ABORTED;
+  // A run that just ended (not a stale terminal snapshot repeated) drops its sent team routes.
+  if (
+    done(state?.mission) &&
+    !(
+      runKey(previousMission) === runKey(state?.mission) &&
+      done(previousMission)
+    )
+  )
+    dropTeamRoutes([snapshot.robotId], true);
   rebuild();
 }
 const historyRequests = new Map<string, symbol>();
@@ -422,8 +577,9 @@ export async function connectBackend(
   if (signal?.aborted) return;
   const now = performance.now();
   const snapshots = Object.fromEntries(states.map((x) => [x.robotId, x]));
+  const order = robots.map((r) => r.robotId);
   const projected = robots.map((r) =>
-    projectRobot(r, snapshots[r.robotId], principal),
+    projectRobot(r, snapshots[r.robotId], principal, order),
   );
   const leavingMock = useBackend.getState().mode === "mock";
   historyRequests.clear();
@@ -456,6 +612,8 @@ export async function connectBackend(
         ]),
     ),
     missionPlans: {},
+    dismissedRuns: {},
+    sentDrafts: {},
     missionEditors: {},
     history: {},
     sessionExpired: false,
@@ -509,6 +667,8 @@ export function disconnectBackend() {
     trail: {},
     home: {},
     missionPlans: {},
+    dismissedRuns: {},
+    sentDrafts: {},
     missionEditors: {},
     history: {},
     sessionExpired: false,

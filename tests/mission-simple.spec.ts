@@ -1,3 +1,4 @@
+import { MissionRunState } from "../src/gen/orgcs/urp/v1/mission_pb";
 import { test, expect, type Page } from "@playwright/test";
 import { fromBinary } from "@bufbuild/protobuf";
 import {
@@ -9,9 +10,12 @@ import {
   UploadMissionResponseSchema,
   ListUploadsResponseSchema,
   UploadStatus,
+  ValidateMissionRequestSchema,
+  ValidateMissionResponseSchema,
 } from "../src/gen/orgcs/api/v1/mission_service_pb";
 import {
   AcquireLeaseResponseSchema,
+  IssueCommandRequestSchema,
   RenewLeaseResponseSchema,
 } from "../src/gen/orgcs/api/v1/control_service_pb";
 import { OperatingMode } from "../src/gen/orgcs/urp/v1/state_pb";
@@ -115,6 +119,9 @@ function openMissionStreams(
   armed: boolean,
   mode = "HOLD",
   rcOn = false,
+  progress?: { missionId: string; version: number; state: number },
+  /** Mutable mode object: a test changes it to simulate telemetry following commands. */
+  liveMode?: Record<string, unknown>,
 ) {
   return openStreams(
     page,
@@ -128,7 +135,8 @@ function openMissionStreams(
           position: { latitudeDeg: 21.029, longitudeDeg: 105.853 },
           positionValid: true,
           quality: 3,
-          mode: {
+          ...(progress ? { mission: progress } : {}),
+          mode: liveMode ?? {
             mode,
             operatingMode,
             armed,
@@ -154,16 +162,35 @@ test("place waypoints, Upload, Start: the panel does save, check, publish, uploa
   page,
 }) => {
   const calls: string[] = [];
+  const live: Record<string, unknown> = {
+    mode: "HOLD",
+    operatingMode: OperatingMode.IDLE,
+    armed: false,
+  };
   const stub = await stubBackend(page, member, {
     ownerSubject: "user-test",
     operatingMode: OperatingMode.IDLE,
     controls: [5, 7, 8, 9, 10], // ARM, MISSION_START/PAUSE/RESUME/ABORT
-    handlers: missionServer(calls),
+    handlers: {
+      ...missionServer(calls),
+      IssueCommand: (body) => {
+        const c = fromBinary(IssueCommandRequestSchema, body).command;
+        if (c.case === "setOperatingMode") {
+          live.operatingMode = c.value.mode;
+          live.mode = c.value.mode === OperatingMode.MANUAL ? "MANUAL" : "HOLD";
+        } else if (c.case === "arm") live.armed = true;
+        return undefined;
+      },
+    },
   });
   const closeStreams = await openMissionStreams(
     page,
     OperatingMode.IDLE,
     false,
+    "HOLD",
+    false,
+    undefined,
+    live,
   );
   await login(page, "member1");
   await page
@@ -194,10 +221,20 @@ test("place waypoints, Upload, Start: the panel does save, check, publish, uploa
   await start.click();
   const dialog = page.getByRole("dialog", { name: "Start mission" });
   await expect(dialog).toContainText("arm");
-  await dialog.getByRole("button", { name: "Start", exact: true }).click();
+  await dialog
+    .getByRole("button", { name: "Start", exact: true })
+    .click({ delay: 1100 });
   await expect
     .poll(() => stub.commands.map((c) => c.command.case))
-    .toEqual(["setOperatingMode", "arm", "missionStart"]);
+    .toEqual(["setOperatingMode", "arm", "setOperatingMode", "missionStart"]);
+  // manual-v2 arms only in web Manual: Manual first, Mission after the arm.
+  expect(
+    stub.commands
+      .filter((c) => c.command.case === "setOperatingMode")
+      .map(
+        (c) => c.command.case === "setOperatingMode" && c.command.value.mode,
+      ),
+  ).toEqual([OperatingMode.MANUAL, OperatingMode.MISSION]);
   expect(calls).toContain("lease");
   const startCmd = stub.commands.at(-1)!;
   expect(startCmd.leaseId).toBe("L1");
@@ -205,6 +242,83 @@ test("place waypoints, Upload, Start: the panel does save, check, publish, uploa
   expect(
     startCmd.command.case === "missionStart" && startCmd.command.value.checksum,
   ).toBe("abc123");
+  await closeStreams();
+});
+
+test("a finished run clears the uploaded draft; an unsent draft stays", async ({
+  page,
+}) => {
+  const calls: string[] = [];
+  await stubBackend(page, member, {
+    ownerSubject: "user-test",
+    operatingMode: OperatingMode.IDLE,
+    controls: [5, 7, 8, 9, 10],
+    handlers: missionServer(calls),
+  });
+  const progress = { missionId: "other", version: 1, state: 3 };
+  const closeStreams = await openMissionStreams(
+    page,
+    OperatingMode.IDLE,
+    false,
+    "HOLD",
+    false,
+    progress,
+  );
+  await login(page, "member1");
+  await page
+    .getByRole("button", { name: "Missions", exact: true })
+    .first()
+    .click();
+  const panel = page.locator(".backend-missions");
+  const markers = page.locator(".waypoint-marker");
+  await panel.getByRole("button", { name: "New route at robot" }).click();
+  await expect(markers).toHaveCount(2);
+  // Not uploaded: a run of another mission ending does not touch the draft.
+  progress.state = MissionRunState.COMPLETED;
+  await page.waitForTimeout(1500);
+  await expect(markers).toHaveCount(2);
+  await panel.getByRole("button", { name: "Upload to robot" }).click();
+  await expect(panel).toContainText("Uploaded to the robot");
+  await expect(markers).toHaveCount(2);
+  // The uploaded run (m-1 v1) runs, then completes: the draft is cleared.
+  Object.assign(progress, { missionId: "m-1", state: MissionRunState.ACTIVE });
+  await page.waitForTimeout(1500);
+  await expect(markers).toHaveCount(2);
+  progress.state = MissionRunState.COMPLETED;
+  await expect(markers).toHaveCount(0);
+  await expect(panel).not.toContainText("Press Start mission when ready");
+  await closeStreams();
+});
+
+test("editing a point after the upload keeps the mission and version in the editor", async ({
+  page,
+}) => {
+  const calls: string[] = [];
+  await stubBackend(page, member, {
+    ownerSubject: "user-test",
+    operatingMode: OperatingMode.IDLE,
+    controls: [5, 7, 8, 9, 10],
+    handlers: missionServer(calls),
+  });
+  const closeStreams = await openMissionStreams(
+    page,
+    OperatingMode.IDLE,
+    false,
+  );
+  await login(page, "member1");
+  await page
+    .getByRole("button", { name: "Missions", exact: true })
+    .first()
+    .click();
+  const panel = page.locator(".backend-missions");
+  await panel.getByRole("button", { name: "New route at robot" }).click();
+  await panel.getByRole("button", { name: "Upload to robot" }).click();
+  await expect(panel).toContainText("Uploaded to the robot");
+  await panel.getByRole("button", { name: "Remove waypoint 2" }).click();
+  await expect(panel).not.toContainText("21.02950, 105.85350");
+  await page.waitForTimeout(500);
+  await expect(panel).toContainText("Latest versionv1");
+  await expect(panel).toContainText("Upload statusACKNOWLEDGED");
   await closeStreams();
 });
 
@@ -305,7 +419,7 @@ test("RC already on Mission: Start sends only the mission start; upload is locke
   await page
     .getByRole("dialog", { name: "Start mission" })
     .getByRole("button", { name: "Start", exact: true })
-    .click();
+    .click({ delay: 1100 });
   await expect
     .poll(() => stub.commands.map((c) => c.command.case))
     .toEqual(["missionStart"]);
@@ -335,4 +449,70 @@ test("upload is locked while the armed robot drives itself (PX4 AUTO)", async ({
     panel.getByRole("button", { name: "Upload to robot" }),
   ).toBeDisabled();
   await expect(panel).toContainText("driving itself");
+});
+
+test("after a stopped run the cleared draft (no name) can be uploaded again", async ({
+  page,
+}) => {
+  const calls: string[] = [];
+  const names: string[] = [];
+  const handlers = missionServer(calls)!;
+  // Like the server: an unnamed plan is an error.
+  handlers.ValidateMission = (b: Uint8Array) => {
+    const r = fromBinary(ValidateMissionRequestSchema, b);
+    names.push(r.plan?.name ?? "");
+    return binary(ValidateMissionResponseSchema, {
+      result: {
+        issues: r.plan?.name
+          ? []
+          : [
+              {
+                severity: 2,
+                itemIndex: -1,
+                code: "mission.name_required",
+                message: "mission name is required",
+              },
+            ],
+      },
+    });
+  };
+  await stubBackend(page, member, {
+    ownerSubject: "user-test",
+    operatingMode: OperatingMode.IDLE,
+    controls: [5, 7, 8, 9, 10],
+    handlers,
+  });
+  const progress = { missionId: "other", version: 1, state: 3 };
+  const closeStreams = await openMissionStreams(
+    page,
+    OperatingMode.IDLE,
+    false,
+    "HOLD",
+    false,
+    progress,
+  );
+  await login(page, "member1");
+  await page
+    .getByRole("button", { name: "Missions", exact: true })
+    .first()
+    .click();
+  const panel = page.locator(".backend-missions");
+  const markers = page.locator(".waypoint-marker");
+  const upload = panel.getByRole("button", { name: "Upload to robot" });
+  await panel.getByRole("button", { name: "New route at robot" }).click();
+  await expect(markers).toHaveCount(2);
+  await upload.click();
+  await expect(panel).toContainText("Uploaded to the robot");
+  Object.assign(progress, { missionId: "m-1", state: MissionRunState.ACTIVE });
+  await page.waitForTimeout(1500);
+  progress.state = MissionRunState.ABORTED;
+  await expect(markers).toHaveCount(0);
+  await panel.getByRole("button", { name: "Add next waypoint" }).click();
+  await panel.getByRole("button", { name: "Add next waypoint" }).click();
+  await expect(markers).toHaveCount(2);
+  await expect.poll(() => names.length).toBeGreaterThan(1);
+  await page.waitForTimeout(1200);
+  await expect(panel).not.toContainText("Upload is blocked");
+  await expect(upload).toBeEnabled();
+  await closeStreams();
 });

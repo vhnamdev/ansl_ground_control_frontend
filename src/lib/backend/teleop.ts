@@ -408,6 +408,10 @@ export class TeleopSession {
         { signal: AbortSignal.timeout(2000) },
       );
   }
+  /** The lease was transferred to another operator: stop renewing it, do not release it. */
+  handedOver() {
+    this.loseLease();
+  }
   dispose() {
     this.disposed = true;
     void this.release().catch(this.onError);

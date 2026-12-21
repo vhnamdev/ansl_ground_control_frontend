@@ -16,11 +16,32 @@ export type Section =
   | "operations"
   | "missions"
   | "team"
+  | "swarm"
   | "robots"
   | "alerts"
   | "users"
   | "settings"
   | "replay";
+/** One URL per section; the URL is the source of truth. */
+export const SECTION_PATH: Record<Section, string> = {
+  operations: "/single-robot",
+  team: "/multi-robot/team",
+  swarm: "/multi-robot/swarm",
+  overview: "/overview",
+  missions: "/missions",
+  robots: "/robots",
+  alerts: "/alerts",
+  users: "/users",
+  settings: "/settings",
+  replay: "/replay",
+};
+export function pathSection(pathname: string): Section | null {
+  const p = pathname.replace(/\/+$/, "");
+  const hit = (Object.keys(SECTION_PATH) as Section[]).find(
+    (k) => SECTION_PATH[k] === p,
+  );
+  return hit ?? null;
+}
 export type MissionDraftDefaults = {
   speedMps: number;
   acceptanceRadiusM: number;
@@ -39,6 +60,11 @@ type Store = {
   /** The user picked the theme; until then it follows the OS setting. */
   themeChosen: boolean;
   language: SupportedLanguage;
+  /** GUI review L: text density and presentation mode (kept per browser). */
+  density: "comfortable" | "compact";
+  presentation: boolean;
+  setDensity: (density: "comfortable" | "compact") => void;
+  setPresentation: (on: boolean) => void;
   waypointHistory: Waypoint[][];
   missionDefaults: MissionDraftDefaults | undefined;
   missionDefaultsHistory: (MissionDraftDefaults | undefined)[];
@@ -66,6 +92,11 @@ type Store = {
     units: "metric" | "imperial";
     refresh: number;
   };
+  /** Registered by the shell: navigates to a path (router.push). */
+  navigate: ((path: string) => void) | null;
+  /** Mirror of the URL's section; set only from the pathname. */
+  syncSection: (s: Section) => void;
+  /** Navigates to the section's URL. */
   setSection: (s: Section) => void;
   selectRobot: (id: string) => void;
   setWaypoints: (p: Waypoint[], defaults?: MissionDraftDefaults) => void;
@@ -83,7 +114,8 @@ type Store = {
   setMapLayer: (v: Store["mapLayer"]) => void;
   /** Show simulated robots (fleet list, map, team picker). Off: only real robots. */
   /** Live operations map: outdoor (MapLibre) or indoor (SLAM tiles). */
-  mapType: "outdoor" | "indoor";
+  /** indoor = the merged map (after SLAM + Merge maps); slam = live per-robot SLAM (Multi-robot only). */
+  mapType: "outdoor" | "slam" | "indoor" | "draw";
   setMapType: (v: Store["mapType"]) => void;
   showSimulated: boolean;
   setShowSimulated: (v: boolean) => void;
@@ -99,6 +131,10 @@ export const useGcs = create<Store>()(
       theme: "dark",
       themeChosen: false,
       language: "en",
+      density: "comfortable",
+      presentation: false,
+      setDensity: (density) => set({ density }),
+      setPresentation: (presentation) => set({ presentation }),
       waypointHistory: [],
       missionDefaults: undefined,
       missionDefaultsHistory: [],
@@ -144,7 +180,13 @@ export const useGcs = create<Store>()(
       showSimulated: false,
       mapType: "outdoor",
       settings: { workspace: "ANSL Research Lab", units: "metric", refresh: 1 },
-      setSection: (section) => set({ section }),
+      navigate: null,
+      syncSection: (section) => set({ section }),
+      setSection: (section) => {
+        const go = get().navigate;
+        if (go) go(SECTION_PATH[section]);
+        else set({ section });
+      },
       selectRobot: (selectedId) =>
         set((s) => {
           if (!s.isolateMissionDrafts || selectedId === s.selectedId)
@@ -246,6 +288,8 @@ export const useGcs = create<Store>()(
         ),
         theme: s.theme,
         themeChosen: s.themeChosen,
+        density: s.density,
+        presentation: s.presentation,
         // Server preferences override this after login; this retained value is
         // the offline/demo fallback.
         language: s.language,

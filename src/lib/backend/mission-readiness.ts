@@ -61,6 +61,10 @@ export function missionStartBlock(
     return "Wait for fresh robot telemetry.";
   if (mode?.rc?.present && (mode.rc.stale || !mode.rc.linkStateFresh))
     return "Wait for a fresh RC link state.";
+  // Field 2026-12-14: indoors (outdoor GPS profile) PX4 had no position, the
+  // mission stood still and the mode change fell into a LAND failsafe.
+  if (!snapshot?.state?.positionValid)
+    return "No valid position (no GPS fix): the robot cannot drive a waypoint mission. Wait for GPS outdoors.";
   if (
     activeLease?.activeLeaseId &&
     activeLease.leaseOperatorId !== principal.subject

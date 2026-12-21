@@ -23,6 +23,9 @@ import {
   GetVehicleLogUrlResponseSchema,
 } from "../src/gen/orgcs/api/v1/telemetry_service_pb";
 import {
+  AcquireLeaseResponseSchema,
+  RenewLeaseResponseSchema,
+  type Lease,
   WatchControlResponseSchema,
   IssueCommandResponseSchema,
   IssueCommandRequestSchema,
@@ -291,6 +294,7 @@ export async function stubBackend(
   let freshness = 1;
   let commandStatus = CommandStatus.ACCEPTED;
   const auth: string[] = [];
+  let heldLease: Lease | undefined;
   const commands: ReturnType<
     typeof fromBinary<typeof IssueCommandRequestSchema>
   >[] = [];
@@ -312,6 +316,13 @@ export async function stubBackend(
     const extra = options.handlers?.[method ?? ""]?.(
       req.postDataBuffer() ?? Buffer.alloc(0),
     );
+    // Like the server, the WatchControl snapshot reports the lease the stub last granted.
+    if (Buffer.isBuffer(extra) && method === "AcquireLease")
+      heldLease = fromBinary(AcquireLeaseResponseSchema, extra).lease;
+    if (Buffer.isBuffer(extra) && method === "RenewLease")
+      heldLease =
+        fromBinary(RenewLeaseResponseSchema, extra).lease ?? heldLease;
+    if (method === "ReleaseLease") heldLease = undefined;
     if (extra && !Buffer.isBuffer(extra)) {
       const status =
         {
@@ -384,6 +395,7 @@ export async function stubBackend(
                   positionValid: valid,
                   quality: 3,
                   headingDeg: 45,
+                  attitudeEulerDeg: { x: 8, y: -6, z: 45 },
                   groundSpeedMps: 0.5,
                   battery: { percent: 75, availability: 1 },
                   mode: {
@@ -513,7 +525,12 @@ export async function stubBackend(
           binary(WatchControlResponseSchema, {
             event: {
               case: "lease",
-              value: { robotId: robot.robotId, reason: "snapshot" },
+              value: {
+                robotId: robot.robotId,
+                reason: "snapshot",
+                lease:
+                  heldLease?.robotId === robot.robotId ? heldLease : undefined,
+              },
             },
           }),
         );
@@ -666,6 +683,10 @@ export async function stubBackend(
     setInvalid: () => {
       valid = false;
       freshness = 2;
+    },
+    /** No GPS fix but fresh telemetry (indoors on the outdoor PX4 profile). */
+    setNoGps: () => {
+      valid = false;
     },
     setApplied: () => {
       commandStatus = CommandStatus.APPLIED;

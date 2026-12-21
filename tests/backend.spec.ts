@@ -191,16 +191,25 @@ test("geographic basemap follows valid GPS, pauses on manual pan and resumes on 
   await expect(follow).toHaveAttribute("aria-pressed", "true");
   const canvas = page.locator(".maplibregl-canvas");
   const bounds = (await canvas.boundingBox())!;
-  await page.mouse.move(
-    bounds.x + bounds.width * 0.4,
-    bounds.y + bounds.height * 0.65,
+  // The Health overlay is a floating panel that can cover part of the canvas: start the
+  // drag on a point where the map canvas itself is the topmost element.
+  const start = await page.evaluate(
+    ([x, y, w, h]) => {
+      for (const fx of [0.4, 0.3, 0.5, 0.2, 0.6, 0.7])
+        for (const fy of [0.65, 0.5, 0.35, 0.8, 0.2]) {
+          const px = x + w * fx;
+          const py = y + h * fy;
+          const el = document.elementFromPoint(px, py);
+          if (el?.classList.contains("maplibregl-canvas")) return [px, py];
+        }
+      return null;
+    },
+    [bounds.x, bounds.y, bounds.width, bounds.height],
   );
+  expect(start, "a free spot on the map canvas").not.toBeNull();
+  await page.mouse.move(start![0], start![1]);
   await page.mouse.down();
-  await page.mouse.move(
-    bounds.x + bounds.width * 0.6,
-    bounds.y + bounds.height * 0.7,
-    { steps: 15 },
-  );
+  await page.mouse.move(start![0] + 40, start![1] + 20, { steps: 15 });
   await page.mouse.up();
   await expect(follow).toHaveAttribute("aria-pressed", "false");
   await expect(page.locator(".map-canvas")).toHaveAttribute(

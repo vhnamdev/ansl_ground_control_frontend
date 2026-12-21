@@ -1,5 +1,6 @@
 "use client";
 // Backend-backed panels: telemetry details, events, alerts and the fleet overview.
+import { AttitudeCompass } from "@/components/attitude-compass";
 import { useCallback, useEffect, useState } from "react";
 import { Activity, ShieldCheck, Satellite, Plug, Download } from "lucide-react";
 import {
@@ -182,6 +183,18 @@ export function BackendTelemetryPanel({
       </div>
       {tab === "Telemetry" ? (
         <>
+          <AttitudeCompass
+            rollDeg={telemetryNumber(
+              state?.attitudeEulerDeg?.x,
+              state?.quality,
+            )}
+            pitchDeg={telemetryNumber(
+              state?.attitudeEulerDeg?.y,
+              state?.quality,
+            )}
+            headingDeg={telemetryNumber(state?.headingDeg, state?.quality)}
+            stale={!fresh}
+          />
           <div className="telemetry-grid">
             {[
               [

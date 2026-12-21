@@ -8,13 +8,15 @@ import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2"
 import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Header } from "./common_pb";
 import { file_orgcs_urp_v1_common } from "./common_pb";
+import type { NavRequest } from "./nav_pb";
+import { file_orgcs_urp_v1_nav } from "./nav_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file orgcs/urp/v1/event.proto.
  */
 export const file_orgcs_urp_v1_event: GenFile = /*@__PURE__*/
-  fileDesc("Chhvcmdjcy91cnAvdjEvZXZlbnQucHJvdG8SDG9yZ2NzLnVycC52MSKtAgoKUm9ib3RFdmVudBIQCghldmVudF9pZBgBIAEoCRIkCgZoZWFkZXIYAiABKAsyFC5vcmdjcy51cnAudjEuSGVhZGVyEigKCHNldmVyaXR5GAMgASgOMhYub3JnY3MudXJwLnYxLlNldmVyaXR5Ei0KCGNhdGVnb3J5GAQgASgOMhsub3JnY3MudXJwLnYxLkV2ZW50Q2F0ZWdvcnkSDAoEY29kZRgFIAEoCRIPCgdtZXNzYWdlGAYgASgJEjwKCmF0dHJpYnV0ZXMYByADKAsyKC5vcmdjcy51cnAudjEuUm9ib3RFdmVudC5BdHRyaWJ1dGVzRW50cnkaMQoPQXR0cmlidXRlc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEqeAoIU2V2ZXJpdHkSGAoUU0VWRVJJVFlfVU5TUEVDSUZJRUQQABIRCg1TRVZFUklUWV9JTkZPEAESFAoQU0VWRVJJVFlfV0FSTklORxACEhIKDlNFVkVSSVRZX0VSUk9SEAMSFQoRU0VWRVJJVFlfQ1JJVElDQUwQBCq8AQoNRXZlbnRDYXRlZ29yeRIeChpFVkVOVF9DQVRFR09SWV9VTlNQRUNJRklFRBAAEhkKFUVWRU5UX0NBVEVHT1JZX1NZU1RFTRABEhkKFUVWRU5UX0NBVEVHT1JZX1NBRkVUWRACEhoKFkVWRU5UX0NBVEVHT1JZX01JU1NJT04QAxIaChZFVkVOVF9DQVRFR09SWV9DT05UUk9MEAQSHQoZRVZFTlRfQ0FURUdPUllfQ09OTkVDVElPThAFYgZwcm90bzM", [file_orgcs_urp_v1_common]);
+  fileDesc("Chhvcmdjcy91cnAvdjEvZXZlbnQucHJvdG8SDG9yZ2NzLnVycC52MSLcAgoKUm9ib3RFdmVudBIQCghldmVudF9pZBgBIAEoCRIkCgZoZWFkZXIYAiABKAsyFC5vcmdjcy51cnAudjEuSGVhZGVyEigKCHNldmVyaXR5GAMgASgOMhYub3JnY3MudXJwLnYxLlNldmVyaXR5Ei0KCGNhdGVnb3J5GAQgASgOMhsub3JnY3MudXJwLnYxLkV2ZW50Q2F0ZWdvcnkSDAoEY29kZRgFIAEoCRIPCgdtZXNzYWdlGAYgASgJEjwKCmF0dHJpYnV0ZXMYByADKAsyKC5vcmdjcy51cnAudjEuUm9ib3RFdmVudC5BdHRyaWJ1dGVzRW50cnkSLQoLbmF2X3JlcXVlc3QYCCABKAsyGC5vcmdjcy51cnAudjEuTmF2UmVxdWVzdBoxCg9BdHRyaWJ1dGVzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASp4CghTZXZlcml0eRIYChRTRVZFUklUWV9VTlNQRUNJRklFRBAAEhEKDVNFVkVSSVRZX0lORk8QARIUChBTRVZFUklUWV9XQVJOSU5HEAISEgoOU0VWRVJJVFlfRVJST1IQAxIVChFTRVZFUklUWV9DUklUSUNBTBAEKrwBCg1FdmVudENhdGVnb3J5Eh4KGkVWRU5UX0NBVEVHT1JZX1VOU1BFQ0lGSUVEEAASGQoVRVZFTlRfQ0FURUdPUllfU1lTVEVNEAESGQoVRVZFTlRfQ0FURUdPUllfU0FGRVRZEAISGgoWRVZFTlRfQ0FURUdPUllfTUlTU0lPThADEhoKFkVWRU5UX0NBVEVHT1JZX0NPTlRST0wQBBIdChlFVkVOVF9DQVRFR09SWV9DT05ORUNUSU9OEAViBnByb3RvMw", [file_orgcs_urp_v1_common, file_orgcs_urp_v1_nav]);
 
 /**
  * Published on robot.<id>.event. `event_id` is globally unique (UUID) so that
@@ -59,6 +61,11 @@ export type RobotEvent = Message<"orgcs.urp.v1.RobotEvent"> & {
    * @generated from field: map<string, string> attributes = 7;
    */
   attributes: { [key: string]: string };
+
+  /**
+   * @generated from field: orgcs.urp.v1.NavRequest nav_request = 8;
+   */
+  navRequest?: NavRequest | undefined;
 };
 
 /**

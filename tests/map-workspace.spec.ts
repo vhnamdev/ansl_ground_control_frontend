@@ -149,6 +149,7 @@ for (const viewport of [
       await expect(
         page.locator(`[data-panel="${kinds[index]}"]`),
       ).toBeVisible();
+      if (kinds[index] === "fleet") continue; // docked bar, not a sheet panel
       await expect(page.locator(".workspace-map-panel:visible")).toHaveCount(1);
       expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(40);
       const map = (await page.locator(".map-shell").boundingBox())!;
@@ -324,3 +325,90 @@ for (const viewport of [
     expect(errors).toEqual([]);
   });
 }
+
+test("panels resize from the corner, keep their size after reload, and Reset layout clears it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await fixture(page);
+  await login(page, "member1");
+  if ((await toggle(page, "LiDAR").getAttribute("aria-pressed")) !== "true")
+    await toggle(page, "LiDAR").click();
+  const lidar = page.locator('[data-panel="lidar"]');
+  await expect(lidar).toBeVisible();
+  expect(await lidar.evaluate((el) => getComputedStyle(el).resize)).toBe(
+    "both",
+  );
+  const before = (await lidar.boundingBox())!;
+  // Drag the native resize corner (bottom-right) outward.
+  await page.mouse.move(
+    before.x + before.width - 3,
+    before.y + before.height - 3,
+  );
+  await page.mouse.down();
+  await page.mouse.move(
+    before.x + before.width + 200,
+    before.y + before.height + 150,
+    { steps: 8 },
+  );
+  await page.mouse.up();
+  await expect
+    .poll(async () => (await lidar.boundingBox())!.width)
+    .toBeGreaterThan(before.width + 100);
+  await expect
+    .poll(async () => (await lidar.boundingBox())!.height)
+    .toBeGreaterThan(before.height + 100);
+  await expect(lidar).toHaveAttribute("data-sized", "");
+  const grown = (await lidar.boundingBox())!;
+  const canvas = (await lidar.locator(".lidar-canvas").boundingBox())!;
+  expect(canvas.width).toBeGreaterThan(before.width);
+  await page.waitForTimeout(500);
+  await page.reload();
+  await expect(lidar).toBeVisible();
+  await expect
+    .poll(async () => Math.round((await lidar.boundingBox())!.width))
+    .toBe(Math.round(grown.width));
+  expect(Math.round((await lidar.boundingBox())!.height)).toBe(
+    Math.round(grown.height),
+  );
+  await toolbar(page)
+    .getByRole("button", { name: "Reset layout", exact: true })
+    .click();
+  if ((await toggle(page, "LiDAR").getAttribute("aria-pressed")) !== "true")
+    await toggle(page, "LiDAR").click();
+  await expect
+    .poll(async () => Math.round((await lidar.boundingBox())!.width))
+    .toBe(Math.round(before.width));
+  await expect(lidar).not.toHaveAttribute("data-sized", "");
+});
+
+test("every toolbar panel can be dragged taller from its corner", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await fixture(page);
+  await login(page, "member1");
+  for (const [index, label] of labels.entries()) {
+    if (kinds[index] === "fleet") continue; // docked, not resizable
+    for (const name of labels)
+      if (
+        name !== label &&
+        (await toggle(page, name).getAttribute("aria-pressed")) === "true"
+      )
+        await toggle(page, name).click();
+    if ((await toggle(page, label).getAttribute("aria-pressed")) !== "true")
+      await toggle(page, label).click();
+    const panel = page.locator(`[data-panel="${kinds[index]}"]`);
+    await expect(panel).toBeVisible();
+    const box = (await panel.boundingBox())!;
+    await page.mouse.move(box.x + box.width - 3, box.y + box.height - 3);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width + 40, box.y + box.height + 180, {
+      steps: 8,
+    });
+    await page.mouse.up();
+    await expect
+      .poll(async () => (await panel.boundingBox())!.height, { message: label })
+      .toBeGreaterThan(box.height + 100);
+  }
+});
