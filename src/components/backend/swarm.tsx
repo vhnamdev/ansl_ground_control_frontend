@@ -26,7 +26,13 @@ import { classifyFleetMission } from "@/lib/backend/mission-readiness";
 import type { MissionUpload } from "@/gen/orgcs/api/v1/mission_service_pb";
 import { TeleopPanel } from "./teleop-panel";
 import { DrivePad } from "./drive-pad";
-import { useSwarm, type Behaviour, type SwarmConfig } from "@/lib/swarm-store";
+import {
+  useSwarm,
+  meetWaypoints,
+  dropSwarmWaypoint,
+  type Behaviour,
+  type SwarmConfig,
+} from "@/lib/swarm-store";
 import {
   planSwarm,
   robotBlock,
@@ -173,8 +179,11 @@ export function SwarmPanel() {
   // The confirm snapshot must match the map: moving a point asks for a new review.
   const confirm =
     pending &&
-    JSON.stringify([pending.config.area, pending.config.target]) ===
-      JSON.stringify([t.area, t.target])
+    JSON.stringify([
+      pending.config.area,
+      pending.config.target,
+      pending.config.waypoints,
+    ]) === JSON.stringify([t.area, t.target, t.waypoints])
       ? pending
       : undefined;
   const [error, setError] = useState("");
@@ -191,6 +200,7 @@ export function SwarmPanel() {
       laneSpacing: t.laneSpacing,
       returnHome: t.returnHome,
       meetMode: t.meetMode,
+      waypoints: t.waypoints,
       radius: t.radius,
       leaderId: t.leaderId,
       scoutIds: t.scoutIds,
@@ -208,6 +218,7 @@ export function SwarmPanel() {
       t.laneSpacing,
       t.returnHome,
       t.meetMode,
+      t.waypoints,
       t.radius,
       t.leaderId,
       t.scoutIds,
@@ -490,6 +501,39 @@ export function SwarmPanel() {
               </select>
             </label>
             {t.meetMode === "surround" && number("Radius (m)", "radius", 2)}
+            {t.meetMode === "meet" && (
+              <>
+                <p className="small muted">
+                  {tr(
+                    "Click waypoints in order. The robots pass each one side by side and stop at the last.",
+                  )}
+                </p>
+                <div className="team-area">
+                  <span className="small">
+                    {meetWaypoints(t).length} {tr("waypoints")}
+                  </span>
+                  <button
+                    className="button"
+                    disabled={disabled || !t.target}
+                    onClick={() => {
+                      dropSwarmWaypoint();
+                      t.patch({ routes: [] });
+                    }}
+                  >
+                    {tr("Remove last waypoint")}
+                  </button>
+                  <button
+                    className="button"
+                    disabled={disabled || !t.target}
+                    onClick={() =>
+                      patchConfig({ waypoints: [], target: undefined })
+                    }
+                  >
+                    {tr("Clear waypoints")}
+                  </button>
+                </div>
+              </>
+            )}
           </>
         )}
         {t.behaviour === "follow" && (

@@ -1941,4 +1941,13 @@ export const vietnamese: Record<string, string> = {
   "except in": "trừ chế độ",
   "Each UAV flies over the goal or area centre, one altitude each (30 m, 35 m, ...). It takes no ground slot.":
     "Mỗi UAV bay trên mục tiêu hoặc tâm vùng ở một độ cao riêng (30 m, 35 m, ...). Không chiếm vị trí mặt đất.",
+  "Click waypoints in order. The robots pass each one side by side and stop at the last.":
+    "Nhấp các waypoint theo thứ tự. Các xe đi ngang hàng qua từng điểm và dừng ở điểm cuối.",
+  waypoints: "waypoint",
+  "Remove last waypoint": "Bỏ điểm cuối",
+  "Clear waypoints": "Xoá các điểm",
+  "Place waypoints at least the spacing apart.":
+    "Đặt các waypoint cách nhau ít nhất bằng khoảng cách xe.",
+  "A turn between waypoints is sharper than 120°.":
+    "Có một khúc rẽ giữa các waypoint gắt hơn 120°.",
 };

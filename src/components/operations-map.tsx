@@ -57,7 +57,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { VehicleIcon } from "./ui";
 import type { VehicleType } from "@/lib/fleet";
 import { chooseGoal, glyphRotation } from "@/lib/vehicle-heading";
-import { useSwarm } from "@/lib/swarm-store";
+import {
+  useSwarm,
+  setSwarmGoal,
+  meetWaypoints,
+  moveSwarmWaypoint,
+} from "@/lib/swarm-store";
 import { geofenceFeatures } from "@/lib/plan-geofence";
 import { scoutPoint } from "@/lib/swarm-scout";
 import { planSwarm } from "@/lib/backend/swarm/plan";
@@ -961,7 +966,7 @@ export default function OperationsMap({
       if (t.behaviour === "coverage" && t.drawing)
         t.patch({ area: [...t.area, p] });
       else if (t.behaviour === "formation" || t.behaviour === "rendezvous")
-        t.patch({ target: p });
+        setSwarmGoal(p);
     };
     instance.on("click", click);
     return () => {
@@ -1014,10 +1019,12 @@ export default function OperationsMap({
       (swarmState.behaviour === "formation" ||
         swarmState.behaviour === "rendezvous")
     )
-      pointFeature(swarmState.target, tr("Goal"), "#f5a524", {
-        kind: "target",
-        index: 0,
-      });
+      goalPoints(swarmState).forEach((g, i) =>
+        pointFeature(g.at, tr(g.label), "#f5a524", {
+          kind: "target",
+          index: i,
+        }),
+      );
     swarmPreview.forEach((r, i) => {
       const color =
         robots.find((x) => x.id === r.id)?.color ?? colors[i % colors.length];
@@ -1173,6 +1180,8 @@ export default function OperationsMap({
   const swarmArea = useSwarm((x) => x.area);
   const swarmTarget = useSwarm((x) => x.target);
   const swarmBehaviour = useSwarm((x) => x.behaviour);
+  const swarmWaypoints = useSwarm((x) => x.waypoints);
+  const swarmMeetMode = useSwarm((x) => x.meetMode);
   const swarmIsRunning = useSwarm((x) => x.running);
   useEffect(() => {
     if (!ready || !map.current || !swarm) return;
@@ -1182,11 +1191,15 @@ export default function OperationsMap({
       swarmArea.forEach((at, i) =>
         points.push({ at, label: String(i + 1), area: i }),
       );
-    else if (
-      swarmTarget &&
-      (swarmBehaviour === "formation" || swarmBehaviour === "rendezvous")
-    )
-      points.push({ at: swarmTarget, label: tr("Goal"), area: -1 });
+    else
+      goalPoints({
+        behaviour: swarmBehaviour,
+        meetMode: swarmMeetMode,
+        target: swarmTarget,
+        waypoints: swarmWaypoints,
+      }).forEach((g, i) =>
+        points.push({ at: g.at, label: tr(g.label), area: -1 - i }),
+      );
     const marks = points.map((pt) => {
       const el = document.createElement("span");
       el.className = "swarm-map-label";
@@ -1212,7 +1225,7 @@ export default function OperationsMap({
         const t = useSwarm.getState();
         if (t.running) return;
         const { lat, lng } = marker.getLngLat();
-        if (pt.area < 0) t.patch({ target: [lat, lng] });
+        if (pt.area < 0) moveSwarmWaypoint(-1 - pt.area, [lat, lng]);
         else
           t.patch({
             area: t.area.map((a, i) => (i === pt.area ? [lat, lng] : a)),
@@ -1227,6 +1240,8 @@ export default function OperationsMap({
     swarmArea,
     swarmTarget,
     swarmBehaviour,
+    swarmWaypoints,
+    swarmMeetMode,
     swarmIsRunning,
     tr,
   ]);
@@ -2036,4 +2051,25 @@ function circle(
 function snapshotAlt(id: string) {
   const v = useBackend.getState().snapshots[id]?.state?.vehicle;
   return v?.case === "uav" ? v.value.altitudeRelHomeM : undefined;
+}
+
+/** Swarm goal marks: Meet numbers its waypoints (the last is the goal); other modes show one goal. */
+function goalPoints(
+  t: Pick<
+    ReturnType<typeof useSwarm.getState>,
+    "behaviour" | "meetMode" | "target" | "waypoints"
+  >,
+): { at: [number, number]; label: string }[] {
+  if (
+    !t.target ||
+    (t.behaviour !== "formation" && t.behaviour !== "rendezvous")
+  )
+    return [];
+  if (t.behaviour !== "rendezvous" || t.meetMode !== "meet")
+    return [{ at: t.target, label: "Goal" }];
+  const w = meetWaypoints(t);
+  return w.map((at, i) => ({
+    at,
+    label: i === w.length - 1 ? "Goal" : String(i + 1),
+  }));
 }

@@ -19,7 +19,7 @@ import {
 } from "@/lib/local-map";
 import { latLonToXy, xyToLatLon, type Pt } from "@/lib/map-merge-view";
 import { useMerged } from "@/lib/merged-store";
-import { useSwarm } from "@/lib/swarm-store";
+import { useSwarm, setSwarmGoal, meetWaypoints } from "@/lib/swarm-store";
 
 const COLORS = [
   "#a855f7",
@@ -200,8 +200,15 @@ export function SwarmIndoorMap({
       forSwarm &&
       swarm.target &&
       (swarm.behaviour === "formation" || swarm.behaviour === "rendezvous")
-    )
-      dot(swarm.target, "#f5a524", 6, tr("Goal"));
+    ) {
+      const w =
+        swarm.behaviour === "rendezvous" && swarm.meetMode === "meet"
+          ? meetWaypoints(swarm)
+          : [swarm.target];
+      w.forEach((p, i) =>
+        dot(p, "#f5a524", 6, i === w.length - 1 ? tr("Goal") : String(i + 1)),
+      );
+    }
     for (const r of fleet) {
       const ll = positionOf(r.id, backend);
       if (ll && merged?.ids.includes(r.id) && (shared || r.id === ref))
@@ -238,7 +245,7 @@ export function SwarmIndoorMap({
     if (t.behaviour === "coverage" && t.drawing)
       t.patch({ area: [...t.area, ll] });
     else if (t.behaviour === "formation" || t.behaviour === "rendezvous")
-      t.patch({ target: ll });
+      setSwarmGoal(ll);
   };
 
   const note = !merged

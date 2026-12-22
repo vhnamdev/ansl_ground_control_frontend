@@ -7,7 +7,11 @@ import { parseFrameStatus, sharedFrame } from "@/lib/frame-alignment";
 import { supportsCommand, supportsMissions } from "@/lib/robot-contract";
 import { lawnmower } from "@/lib/team-survey";
 import { useTeam } from "@/lib/team-store";
-import type { SwarmConfig, SwarmRoute } from "@/lib/swarm-store";
+import {
+  meetWaypoints,
+  type SwarmConfig,
+  type SwarmRoute,
+} from "@/lib/swarm-store";
 import {
   toENU,
   fromENU,
@@ -167,6 +171,7 @@ export function planSwarm(
     laneSpacing,
     returnHome,
     meetMode,
+    waypoints,
     radius,
     leaderId,
     scoutIds,
@@ -185,6 +190,7 @@ export function planSwarm(
     laneSpacing,
     returnHome,
     meetMode,
+    waypoints,
     radius,
     leaderId,
     scoutIds,
@@ -313,12 +319,39 @@ export function planSwarm(
       ]);
       pairsClear(paths, c.spacing);
     } else {
-      const slots =
+      // Meet passes each waypoint side by side. At a turn the row lies on the bisector and widens by
+      // 1/cos(half turn) (a miter join), so the parallel legs stay exactly `spacing` apart.
+      const goals =
         c.meetMode === "surround"
-          ? surroundSlots(target, c.ids.length, c.radius, c.spacing)
-          : formationSlots(target, heading, c.ids.length, c.spacing, "line");
-      const assignment = assignSlots(starts, slots, c.spacing);
-      paths = starts.map((p, i) => [p, slots[assignment[i]]]);
+          ? [target]
+          : meetWaypoints(c).map((p) => toENU(p, ref));
+      if (
+        goals.some(
+          (g) => !g.every(Number.isFinite) || distance(g, center) > 500,
+        )
+      )
+        throw new Error("Keep Swarm plans within 500 m.");
+      const legs = goals.map((g, k) => {
+        if (c.meetMode === "surround")
+          return surroundSlots(g, c.ids.length, c.radius, c.spacing);
+        if (k && distance(goals[k - 1], g) < c.spacing)
+          throw new Error("Place waypoints at least the spacing apart.");
+        const into = k ? headingTo(goals[k - 1], g) : heading;
+        const out = k < goals.length - 1 ? headingTo(g, goals[k + 1]) : into;
+        const turn = Math.atan2(Math.sin(out - into), Math.cos(out - into));
+        if (Math.abs(turn) > (2 * Math.PI) / 3)
+          throw new Error("A turn between waypoints is sharper than 120°.");
+        return formationSlots(
+          g,
+          into + turn / 2,
+          c.ids.length,
+          // Rows before the goal get 0.5 m extra, so legs from arbitrary starts widen rather than pinch.
+          (c.spacing + (k < goals.length - 1 ? 0.5 : 0)) / Math.cos(turn / 2),
+          "line",
+        );
+      });
+      const assignment = assignSlots(starts, legs[0], c.spacing);
+      paths = starts.map((p, i) => [p, ...legs.map((l) => l[assignment[i]])]);
       pairsClear(paths, c.spacing);
     }
   }

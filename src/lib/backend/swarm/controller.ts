@@ -146,7 +146,9 @@ export async function stopSwarm() {
   try {
     // Operator stop: the swarm's routes, goal and slots leave the map.
     dismissRuns(ids);
-    useSwarm.getState().patch({ routes: [], target: undefined, area: [] });
+    useSwarm
+      .getState()
+      .patch({ routes: [], target: undefined, waypoints: [], area: [] });
   } catch {
     // map cleanup never blocks STOP
   }
@@ -1055,7 +1057,7 @@ async function execute(plan: SwarmPlan, run: Run) {
         running: false,
         sessionId: "",
         routes: [],
-        ...(ok ? { target: undefined, area: [] } : {}),
+        ...(ok ? { target: undefined, waypoints: [], area: [] } : {}),
       });
     }
   }

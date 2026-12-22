@@ -1942,4 +1942,13 @@ export const korean: Record<string, string> = {
   "except in": "예외 모드",
   "Each UAV flies over the goal or area centre, one altitude each (30 m, 35 m, ...). It takes no ground slot.":
     "각 UAV는 목표 또는 구역 중심 위를 서로 다른 고도(30 m, 35 m, ...)로 비행합니다. 지상 슬롯은 받지 않습니다.",
+  "Click waypoints in order. The robots pass each one side by side and stop at the last.":
+    "경유점을 순서대로 클릭하세요. 로봇들은 각 지점을 나란히 지나 마지막 지점에서 멈춥니다.",
+  waypoints: "개 경유점",
+  "Remove last waypoint": "마지막 경유점 삭제",
+  "Clear waypoints": "경유점 지우기",
+  "Place waypoints at least the spacing apart.":
+    "경유점은 간격 이상 떨어뜨려 배치하세요.",
+  "A turn between waypoints is sharper than 120°.":
+    "경유점 사이의 회전이 120°보다 급합니다.",
 };
